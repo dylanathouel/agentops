@@ -32,7 +32,9 @@ from agentops.mcp_server.schemas import (
     TicketOut,
 )
 
-SNIPPET_CHARS = 300
+# Long enough to hold a whole runbook of the demo data (all under 800 chars):
+# a cut-off runbook made the agent spend extra tool calls looking for the rest.
+SNIPPET_CHARS = 800
 
 
 @dataclass(frozen=True)
