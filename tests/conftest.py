@@ -1,0 +1,70 @@
+"""Shared fixtures.
+
+Integration tests need the Postgres from docker-compose (`docker compose up -d`).
+They use a separate database (`agentops_test`) that is reset at the start of
+every test session by running the Alembic migrations from scratch.
+"""
+
+import os
+from collections.abc import AsyncIterator, Iterator
+
+import httpx
+import pytest
+from alembic import command
+from alembic.config import Config
+from dotenv import load_dotenv
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from agentops.api.main import create_app
+from agentops.config import Settings
+from agentops.db.engine import create_engine, create_sessionmaker
+
+load_dotenv()  # picks up TEST_DATABASE_URL from .env locally; CI sets it directly
+
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL",
+    "postgresql+psycopg://agentops:agentops@localhost:5440/agentops_test",
+)
+
+
+@pytest.fixture(scope="session")
+def settings() -> Settings:
+    return Settings(database_url=TEST_DATABASE_URL)
+
+
+@pytest.fixture(scope="session")
+def migrated_db(settings: Settings) -> Iterator[None]:
+    """Drop everything, then apply all migrations: every session starts clean."""
+    cfg = Config("alembic.ini")
+    cfg.set_main_option("sqlalchemy.url", settings.database_url)
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")
+    yield
+
+
+@pytest.fixture(scope="session")
+async def engine(settings: Settings, migrated_db: None) -> AsyncIterator[AsyncEngine]:
+    eng = create_engine(settings)
+    yield eng
+    await eng.dispose()
+
+
+@pytest.fixture
+async def db_session(engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    """A session on an empty database (all tables truncated before the test)."""
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("TRUNCATE services, docs, tickets, runs, tool_calls RESTART IDENTITY CASCADE")
+        )
+    async with create_sessionmaker(engine)() as session:
+        yield session
+
+
+@pytest.fixture
+async def client(settings: Settings, migrated_db: None) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(settings)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+    await app.state.engine.dispose()

@@ -1,0 +1,67 @@
+[project]
+name = "agentops"
+version = "0.1.0"
+description = "Agent platform for engineering teams: LangGraph + Claude Agent SDK + MCP, with audit, guardrails, evals and Helm."
+readme = "README.md"
+authors = [{ name = "Dylan Athouel" }]
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.165.2",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "python-dotenv>=1.2.4",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: pycodestyle + pyflakes, I: import sorting, B: bugbear, UP: modern syntax,
+# ASYNC: async pitfalls, S: security (bandit), SIM: simplifications.
+select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is the normal way to write pytest tests.
+"tests/**" = ["S101"]
+"evals/**" = ["S101"]
+# Alembic generates these files.
+"migrations/**" = ["E501", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+# One event loop for the whole session, so the async DB engine fixture can be shared.
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "-ra"
+
+[tool.coverage.run]
+source = ["agentops"]
+# SQLAlchemy's async layer runs code inside greenlets: without this, coverage
+# misses every line executed after an `await` on the database.
+concurrency = ["greenlet", "thread"]
