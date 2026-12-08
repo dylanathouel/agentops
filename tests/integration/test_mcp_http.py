@@ -4,55 +4,17 @@ The Starlette app runs in-process (httpx.ASGITransport): same code path as in
 production (SDK client -> HTTP -> SDK server -> our pipeline), no open port.
 """
 
-import asyncio
-from collections.abc import AsyncIterator
-
 import httpx
-import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.applications import Starlette
 
-from agentops.config import Settings
 from agentops.db.models import ToolCall
 from agentops.mcp_client.client import HttpClientFactory, MCPToolClient, parse_result
-from agentops.mcp_server.server import create_mcp_app
 from agentops.security.policy import Policy
-
-URL = "http://mcp.test/mcp"
-
-
-@pytest.fixture
-async def mcp_app(settings: Settings) -> AsyncIterator[Starlette]:
-    """The MCP app with its lifespan running (it starts the SDK session manager).
-
-    The lifespan opens an anyio task group, which must be entered and exited by
-    the same asyncio task. pytest-asyncio runs fixture setup and teardown in
-    different tasks, so the lifespan is held open by a dedicated task instead.
-    """
-    app = create_mcp_app(settings)
-    started, stop = asyncio.Event(), asyncio.Event()
-
-    async def hold_lifespan() -> None:
-        async with app.router.lifespan_context(app):
-            started.set()
-            await stop.wait()
-
-    task = asyncio.create_task(hold_lifespan())
-    await started.wait()
-    yield app
-    stop.set()
-    await task
-
-
-@pytest.fixture
-def http_factory(mcp_app: Starlette) -> HttpClientFactory:
-    def factory(headers: dict[str, str]) -> httpx.AsyncClient:
-        return httpx.AsyncClient(transport=httpx.ASGITransport(app=mcp_app), headers=headers)
-
-    return factory
+from tests.conftest import MCP_URL as URL
 
 
 def make_client(
