@@ -14,11 +14,13 @@ from alembic import command
 from alembic.config import Config
 from dotenv import load_dotenv
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from agentops.api.main import create_app
 from agentops.config import Settings
 from agentops.db.engine import create_engine, create_sessionmaker
+from agentops.db.seed import seed
+from agentops.security.policy import Policy, load_policy
 
 load_dotenv()  # picks up TEST_DATABASE_URL from .env locally; CI sets it directly
 
@@ -68,3 +70,20 @@ async def client(settings: Settings, migrated_db: None) -> AsyncIterator[httpx.A
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
     await app.state.engine.dispose()
+
+
+@pytest.fixture
+def sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    return create_sessionmaker(engine)
+
+
+@pytest.fixture
+async def seeded(db_session: AsyncSession) -> AsyncSession:
+    """Empty database + demo data."""
+    await seed(db_session)
+    return db_session
+
+
+@pytest.fixture(scope="session")
+def policy() -> Policy:
+    return load_policy("policies.yaml")

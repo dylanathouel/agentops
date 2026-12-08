@@ -1,0 +1,23 @@
+# Which agent may call which MCP tool. Deny by default: an agent or tool that
+# is not listed here is refused. Checked on BOTH sides:
+#   - client side (src/agentops/mcp_client/client.py): forbidden tools are never
+#     shown to the agent's LLM, and a call is refused before any network request;
+#   - server side (src/agentops/mcp_server/server.py): the server re-checks every
+#     call, so a misconfigured or malicious client cannot bypass the policy.
+agents:
+  knowledge_agent:
+    - search_docs
+    - get_ticket
+    - list_services
+  ops_agent:
+    - get_ticket
+    - list_services
+    - create_ticket
+  # The deterministic node that executes an action after human approval.
+  executor:
+    - create_ticket
+
+# Sensitive tools change the outside world. The server only executes them for a
+# run whose proposed action was approved by a human (runs.approval_status).
+sensitive_tools:
+  - create_ticket

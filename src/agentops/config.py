@@ -15,6 +15,14 @@ class Settings(BaseSettings):
     # Seconds to wait for a DB connection before /readyz reports "not ready".
     db_connect_timeout: int = 2
 
+    # Declarative per-agent tool permissions.
+    policy_path: str = "policies.yaml"
+
+    # MCP server: where it listens (server side) and where agents reach it (client side).
+    mcp_host: str = "127.0.0.1"
+    mcp_port: int = 8081
+    mcp_url: str = "http://localhost:8081/mcp"
+
 
 @lru_cache
 def get_settings() -> Settings:

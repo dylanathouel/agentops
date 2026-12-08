@@ -8,8 +8,10 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.165.2",
+    "mcp>=1.24,<2",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.56.0",
 ]
@@ -28,6 +30,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "python-dotenv>=1.2.4",
     "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [tool.ruff]
