@@ -1,0 +1,6 @@
+apiVersion: v2
+name: agentops
+description: Multi-agent platform (LangGraph + Claude Agent SDK) with an MCP tool server.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

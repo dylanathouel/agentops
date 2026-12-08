@@ -1,0 +1,59 @@
+# Default values for the agentops chart.
+# The same image runs both processes: the API and the MCP server.
+
+image:
+  repository: agentops
+  tag: dev
+  # kind: the image is loaded into the cluster with `kind load docker-image`,
+  # so it must never be pulled from a registry.
+  pullPolicy: IfNotPresent
+
+api:
+  replicas: 1
+  port: 8080
+  # The ops agent runs the Claude Code CLI as a subprocess: give it memory.
+  resources:
+    requests: {cpu: 100m, memory: 384Mi}
+    limits: {cpu: "1", memory: 1Gi}
+
+mcp:
+  # Stateless (one short HTTP session per tool call): safe to scale out.
+  replicas: 2
+  port: 8081
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+# Non-secret settings, passed as environment variables (see src/agentops/config.py).
+config:
+  primaryModel: claude-sonnet-5-5
+  fallbackModel: claude-haiku-5-5
+  llmEffort: medium
+  langfuseBaseUrl: https://cloud.langfuse.com
+
+# API keys: ANTHROPIC_API_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY.
+# Never put them in this file: create a Secret out of band (scripts/kind-deploy.sh
+# does it from .env) and give its name here. Every key is optional: without
+# ANTHROPIC_API_KEY the platform starts and serves health checks, but runs fail;
+# without the Langfuse keys tracing is off.
+secrets:
+  existingSecret: ""
+
+# Database migrations (+ demo data) run as a Helm hook Job after install/upgrade.
+migrations:
+  enabled: true
+  seedDemoData: true
+
+# In-cluster PostgreSQL, for development only (kind). In production, set
+# enabled=false and provide DATABASE_URL in `secrets.existingSecret`.
+postgres:
+  enabled: true
+  image: postgres:17
+  database: agentops
+  user: agentops
+  # Dev only: a fixed password is fine for a local throw-away cluster.
+  password: agentops-dev
+  storage: 1Gi
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}

@@ -1,0 +1,44 @@
+{{- if .Values.migrations.enabled }}
+# Runs after `helm install` / `helm upgrade` (once the release's pods are up,
+# with --wait): applies the Alembic migrations, then loads the demo data.
+# Both are idempotent, so the Job can run on every upgrade.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "agentops.fullname" . }}-migrate
+  labels:
+    {{- include "agentops.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        {{- include "agentops.selector" . | nindent 8 }}
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      securityContext:
+        {{- include "agentops.podSecurityContext" . | nindent 8 }}
+      initContainers:
+        {{- include "agentops.waitForDb" . | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "agentops.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - >-
+              alembic upgrade head
+              {{- if .Values.migrations.seedDemoData }} && python -m agentops.db.seed{{ end }}
+          envFrom:
+            {{- include "agentops.envFrom" . | nindent 12 }}
+          securityContext:
+            {{- include "agentops.containerSecurityContext" . | nindent 12 }}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+{{- end }}

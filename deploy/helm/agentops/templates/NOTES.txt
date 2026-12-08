@@ -1,0 +1,11 @@
+AgentOps is installed in namespace {{ .Release.Namespace }}.
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "agentops.fullname" . }}-api 18080:{{ .Values.api.port }}
+  curl localhost:18080/readyz
+  curl -X POST localhost:18080/runs -H 'content-type: application/json' \
+       -d '{"request": "Find the runbook for payments 500 errors", "user_id": "demo"}'
+{{- if not .Values.secrets.existingSecret }}
+
+Note: no secrets.existingSecret given, so ANTHROPIC_API_KEY is not set: the
+platform is up, but runs will fail until a key is provided.
+{{- end }}

@@ -1,0 +1,118 @@
+# CI: lint and types, tests on a real Postgres, offline evals with a quality
+# gate, and the Docker image build. No secret is needed: tests and offline
+# evals never call Claude (scripted models / recorded responses).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.11.19"
+
+jobs:
+  lint:
+    name: Lint, types, chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - name: Helm lint (helm is preinstalled on GitHub runners)
+        run: helm lint deploy/helm/agentops
+
+  test:
+    name: Tests (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: agentops
+          POSTGRES_PASSWORD: agentops
+          POSTGRES_DB: agentops_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U agentops" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://agentops:agentops@localhost:5432/agentops_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      # Live tests (real Claude API) are excluded by the default marker filter.
+      - run: uv run pytest --cov=agentops --cov-report=term --cov-report=xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage.xml
+
+  evals:
+    name: Offline evals (quality gate)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: agentops
+          POSTGRES_PASSWORD: agentops
+          POSTGRES_DB: agentops_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U agentops" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      EVAL_DATABASE_URL: postgresql+psycopg://agentops:agentops@localhost:5432/agentops_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      # Replays the recorded Claude responses; fails under a 90% pass rate, or
+      # when a prompt/model change made the recordings stale (re-run live).
+      - run: uv run python -m evals.run --mode offline --threshold 0.9 --report ci-offline
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eval-report
+          path: evals/reports/ci-offline.*
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    needs: [lint, test, evals]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: agentops:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test the image (non-root, imports, bundled Claude CLI)
+        run: |
+          docker run --rm agentops:ci sh -c 'test "$(id -u)" = 10001 && python -c "import agentops.api.main, agentops.mcp_server.server"'
+          docker run --rm agentops:ci sh -c '"$(python -c "import claude_agent_sdk, os; print(os.path.dirname(claude_agent_sdk.__file__))")/_bundled/claude" --version'

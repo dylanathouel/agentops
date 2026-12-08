@@ -1,0 +1,19 @@
+# Only what the image needs: src, pyproject/uv.lock/README, alembic, migrations, policies.
+.git
+.venv
+.env
+.env.*
+**/__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.coverage
+htmlcov
+tests
+evals
+deploy
+docs
+scripts
+.github
+docker-compose.yml
+docker

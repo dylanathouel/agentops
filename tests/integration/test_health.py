@@ -1,4 +1,5 @@
 import httpx
+import pytest
 
 from agentops.api.main import create_app
 from agentops.config import Settings
@@ -31,3 +32,22 @@ async def test_readyz_503_when_database_is_down() -> None:
     assert ready.json() == {"status": "unavailable", "database": "down"}
     # Liveness must not depend on the database: the pod should not be restarted.
     assert live.status_code == 200
+
+
+async def test_wait_for_db_returns_when_the_database_is_up(
+    settings: Settings, migrated_db: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agentops.db import wait_for_db
+
+    monkeypatch.setattr(wait_for_db, "get_settings", lambda: settings)
+    assert await wait_for_db.wait(timeout_s=5) is True
+
+
+async def test_wait_for_db_gives_up_after_the_timeout(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agentops.db import wait_for_db
+
+    down = settings.model_copy(update={"database_url": "postgresql+psycopg://x:y@127.0.0.1:1/none"})
+    monkeypatch.setattr(wait_for_db, "get_settings", lambda: down)
+    assert await wait_for_db.wait(timeout_s=0.5) is False

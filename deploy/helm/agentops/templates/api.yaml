@@ -1,0 +1,78 @@
+{{- $fullname := include "agentops.fullname" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-api
+  labels:
+    {{- include "agentops.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels:
+      {{- include "agentops.selector" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        {{- include "agentops.selector" . | nindent 8 }}
+        app.kubernetes.io/component: api
+      annotations:
+        # Restart the pods when the settings change.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      securityContext:
+        {{- include "agentops.podSecurityContext" . | nindent 8 }}
+      initContainers:
+        {{- include "agentops.waitForDb" . | nindent 8 }}
+      containers:
+        - name: api
+          image: {{ include "agentops.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["uvicorn", "agentops.api.main:app", "--host", "0.0.0.0", "--port", "{{ .Values.api.port }}"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.api.port }}
+          envFrom:
+            {{- include "agentops.envFrom" . | nindent 12 }}
+          # Liveness never checks the database: a DB outage must not restart the pods.
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          # Readiness does: no traffic while the database is unreachable.
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            failureThreshold: 2
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext:
+            {{- include "agentops.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            # Writable scratch space on a read-only root filesystem: the Claude
+            # Code CLI (ops agent) writes its session files under $HOME.
+            - {name: home, mountPath: /home/app}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: home, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-api
+  labels:
+    {{- include "agentops.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "agentops.selector" . | nindent 4 }}
+    app.kubernetes.io/component: api
+  ports:
+    - name: http
+      port: {{ .Values.api.port }}
+      targetPort: http

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "agentops.fullname" . }}-config
+  labels:
+    {{- include "agentops.labels" . | nindent 4 }}
+data:
+  PRIMARY_MODEL: {{ .Values.config.primaryModel | quote }}
+  FALLBACK_MODEL: {{ .Values.config.fallbackModel | quote }}
+  LLM_EFFORT: {{ .Values.config.llmEffort | quote }}
+  LANGFUSE_BASE_URL: {{ .Values.config.langfuseBaseUrl | quote }}
+  # The agents reach the MCP server through its Service.
+  MCP_URL: {{ printf "http://%s-mcp:%d/mcp" (include "agentops.fullname" .) (int .Values.mcp.port) | quote }}
+  MCP_HOST: "0.0.0.0"
+  MCP_PORT: {{ .Values.mcp.port | quote }}
