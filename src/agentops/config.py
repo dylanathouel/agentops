@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     # Max model <-> tool round trips of the knowledge agent for one step.
     knowledge_max_iterations: int = 6
 
+    # Ops agent (Claude Agent SDK): hard limits for one run of the agent.
+    ops_max_turns: int = 8
+    ops_max_budget_usd: float = 0.50
+
     @property
     def psycopg_url(self) -> str:
         """Plain libpq URL for psycopg (LangGraph checkpointer and store).

@@ -7,6 +7,7 @@ authors = [{ name = "Dylan Athouel" }]
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
+    "claude-agent-sdk>=0.2.190",
     "fastapi>=0.165.2",
     "langchain-anthropic>=1.9.0",
     "langchain-mcp-adapters>=0.3.2",
@@ -66,7 +67,12 @@ asyncio_mode = "auto"
 # One event loop for the whole session, so the async DB engine fixture can be shared.
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
-addopts = "-ra"
+# Live tests call the real Claude API (cost money): run them explicitly with
+#   uv run pytest -m live
+addopts = "-ra -m 'not live'"
+# Intended: read-only tools are auto-approved (see agents/ops_agent_sdk.py).
+filterwarnings = ["ignore::claude_agent_sdk.CanUseToolShadowedWarning"]
+markers = ["live: calls the real Claude API (needs ANTHROPIC_API_KEY); excluded by default"]
 
 [tool.coverage.run]
 source = ["agentops"]

@@ -12,7 +12,7 @@ import uuid
 
 from langchain_core.tools import BaseTool
 
-from agentops.agents.ops_agent_fake import FakeOpsAgent
+from agentops.agents.ops_agent_sdk import ClaudeSDKOpsAgent
 from agentops.config import get_settings
 from agentops.db.engine import create_engine, create_sessionmaker
 from agentops.graph.builder import build_graph
@@ -34,12 +34,13 @@ async def main(request: str) -> None:
             url=settings.mcp_url, agent=agent, run_id=run_id, policy=policy
         )
 
+    sessionmaker = create_sessionmaker(engine)
     deps = Dependencies(
         settings=settings,
         models=build_model_pair(settings),
         tool_loader=tool_loader,
-        ops_agent=FakeOpsAgent(),  # replaced by the Claude Agent SDK agent in phase 4
-        sessionmaker=create_sessionmaker(engine),
+        ops_agent=ClaudeSDKOpsAgent(settings, policy, sessionmaker),
+        sessionmaker=sessionmaker,
     )
     run_id = str(uuid.uuid4())
     try:
@@ -52,8 +53,16 @@ async def main(request: str) -> None:
     finally:
         await engine.dispose()
     print(final["result"])
+    print("\nProposed action (held for approval):")
+    print(json.dumps(final.get("proposed_action"), indent=2))
     print("\nLLM calls:")
-    print(json.dumps(final["llm_calls"], indent=2))
+    for c in final["llm_calls"]:
+        cost = f" ${c['cost_usd']:.4f} (SDK)" if c.get("cost_usd") is not None else ""
+        print(
+            f"- {c['node']:<15} {c['model']:<18} fallback={c['fallback_used']} "
+            f"in={c['input_tokens']} out={c['output_tokens']} "
+            f"cache_read={c['cache_read_tokens']} {c['latency_ms']}ms{cost}"
+        )
 
 
 if __name__ == "__main__":
