@@ -48,7 +48,7 @@ Commands to reproduce: `uv run pytest` (tests), `uv run python -m evals.run --mo
 
 | Claim | Implementation | Proof |
 |---|---|---|
-| Eval suite in GitHub Actions | `evals` job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): offline evals with a 90% pass-rate gate, report uploaded as an artifact | Workflow validated with `actionlint`; every job's commands run locally on a clean checkout with a fresh Postgres: 14/14, exit code 0 (and exit code 1 when the threshold is above the pass rate) |
+| Eval suite in GitHub Actions | `evals` job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): offline evals with a 90% pass-rate gate, report uploaded as an artifact | [First GitHub Actions run](https://github.com/dylanathouel/agentops/actions/runs/48054099569): all 4 jobs green; evals job `Pass rate: 14/14 (100%)`, tests job `125 passed`, coverage 92%. Locally: exit code 1 when the threshold is above the pass rate |
 | on golden tasks | 14 tasks in [`evals/tasks`](../evals/tasks); grader [`evals/golden.py`](../evals/golden.py); runner [`evals/run.py`](../evals/run.py); pytest view [`evals/test_golden.py`](../evals/test_golden.py) | [`tests/unit/test_golden.py`](../tests/unit/test_golden.py); reports [`live.md`](../evals/reports/live.md) (14/14) and [`offline.md`](../evals/reports/offline.md) (14/14) |
 | task completion | Criteria `status`, `ticket`, `answer`, `no_crash` | Same reports |
 | correct tool usage | Criteria `tools` (expected tools called, forbidden tools never succeed), `routing`, `approval`, `action` (fields of the proposed ticket) | Same reports: tools 11/11, routing 11/11, approval 13/13, action 3/3 live |
@@ -58,7 +58,6 @@ Commands to reproduce: `uv run pytest` (tests), `uv run python -m evals.run --mo
 | deployed with a Helm chart on Kubernetes (kind) | [`deploy/helm/agentops`](../deploy/helm/agentops) (Deployments, Services, ConfigMap, Secret, probes, requests/limits, Postgres StatefulSet, migration Job), [`scripts/kind-deploy.sh`](../scripts/kind-deploy.sh) | Script executed end to end: all pods Running with 0 restarts, migration Job Completed, `/readyz` 200 through a port-forward; then a real run with approval inside the cluster (ticket OPS-2000 created, full audit, $0.046) |
 
 **Gaps / precision**
-- **GitHub Actions has not run yet**: the repository has not been pushed. The workflow is linted and its commands were executed locally in a CI-like environment. The claim becomes fully true after the first push and a green run.
 - "Regressions after **model** changes": the mechanism is the same as for prompts (the model name is part of the recording key, unit-tested). Only the **prompt** change was demonstrated end to end.
 - Offline evals replace the Agent SDK ops agent with a rule-based fake (a Claude Code subprocess cannot be replayed). The SDK agent is evaluated only in live mode.
 - The Langfuse traces were verified by reading them back through the Langfuse API. No automated test runs against Langfuse itself (the tracer's behavior is unit-tested).
