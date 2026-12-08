@@ -28,6 +28,8 @@ from agentops.mcp_server.schemas import (
     ListServicesOutput,
     SearchDocsInput,
     SearchDocsOutput,
+    SearchTicketsInput,
+    SearchTicketsOutput,
     ServiceOut,
     TicketOut,
 )
@@ -57,14 +59,20 @@ class ToolSpec:
     handler: Handler
 
 
-async def search_docs(session: AsyncSession, args: SearchDocsInput, caller: Caller) -> BaseModel:
-    # Keep only alphanumeric words and OR them: "payments 500 runbook" matches
-    # docs containing any of the words, best matches first (ts_rank).
-    # Only [A-Za-z0-9] reaches to_tsquery, so the query syntax can't be abused.
-    words = re.findall(r"[A-Za-z0-9]+", args.query)
+def _or_tsquery(text: str) -> Any:
+    """'payments 500 runbook' -> to_tsquery('payments | 500 | runbook').
+
+    Only [A-Za-z0-9] words reach to_tsquery, so the query syntax can't be abused.
+    """
+    words = re.findall(r"[A-Za-z0-9]+", text)
     if not words:
         raise ToolFailure(ErrorCode.INVALID_INPUT, "query must contain at least one word")
-    tsquery = func.to_tsquery("english", " | ".join(words))
+    return func.to_tsquery("english", " | ".join(words))
+
+
+async def search_docs(session: AsyncSession, args: SearchDocsInput, caller: Caller) -> BaseModel:
+    # Docs containing any of the words, best matches first (ts_rank).
+    tsquery = _or_tsquery(args.query)
     rank = func.ts_rank(Doc.search_vector, tsquery)
 
     stmt = (
@@ -118,6 +126,30 @@ async def get_ticket(session: AsyncSession, args: GetTicketInput, caller: Caller
         raise ToolFailure(ErrorCode.NOT_FOUND, f"ticket {args.key} does not exist")
     ticket, service_name = row
     return GetTicketOutput(ticket=_ticket_out(ticket, service_name))
+
+
+async def search_tickets(
+    session: AsyncSession, args: SearchTicketsInput, caller: Caller
+) -> BaseModel:
+    stmt = select(Ticket, Service.name).outerjoin(Service, Ticket.service_id == Service.id)
+    if args.query:
+        # Computed on the fly (no index): fine for a few thousand tickets. With
+        # more, add a generated tsvector column + GIN index, as on docs.
+        vector = func.to_tsvector("english", Ticket.title + " " + Ticket.description)
+        tsquery = _or_tsquery(args.query)
+        stmt = stmt.where(vector.op("@@")(tsquery)).order_by(
+            func.ts_rank(vector, tsquery).desc(), Ticket.created_at.desc()
+        )
+    else:
+        stmt = stmt.order_by(Ticket.created_at.desc(), Ticket.key)
+    if args.service:
+        stmt = stmt.where(Service.name == args.service)
+    if args.status:
+        stmt = stmt.where(Ticket.status == args.status)
+    if args.priority:
+        stmt = stmt.where(Ticket.priority == args.priority)
+    rows = (await session.execute(stmt.limit(args.limit))).all()
+    return SearchTicketsOutput(tickets=[_ticket_out(t, name) for t, name in rows])
 
 
 async def list_services(
@@ -201,6 +233,16 @@ TOOLS: dict[str, ToolSpec] = {
             input_model=GetTicketInput,
             output_model=GetTicketOutput,
             handler=get_ticket,
+        ),
+        ToolSpec(
+            name="search_tickets",
+            description=(
+                "Search existing tickets by keywords and/or filters (service, status, "
+                "priority). Use it to find related or duplicate incidents."
+            ),
+            input_model=SearchTicketsInput,
+            output_model=SearchTicketsOutput,
+            handler=search_tickets,
         ),
         ToolSpec(
             name="list_services",

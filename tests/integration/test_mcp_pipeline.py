@@ -251,3 +251,46 @@ async def test_every_call_writes_one_audit_row(
     assert err.error is not None and err.error["code"] == "not_found"
     # The audit log stores redacted data only.
     assert "@example.com" not in str(ok.result)
+
+
+# --- search_tickets ----------------------------------------------------------------------
+async def test_search_tickets_finds_related_incidents(
+    seeded: AsyncSession, sessionmaker: Maker, policy: Policy
+) -> None:
+    args = {"query": "payments 500 errors", "service": "payments"}
+    result = await execute_tool(sessionmaker, policy, KNOWLEDGE, "search_tickets", args)
+    assert result.structuredContent is not None
+    keys = [t["key"] for t in result.structuredContent["tickets"]]
+    assert keys[0] == "OPS-1001"  # "Payments 500 errors after deploy"
+    assert all(t["service"] == "payments" for t in result.structuredContent["tickets"])
+
+
+async def test_search_tickets_filters_without_query(
+    seeded: AsyncSession, sessionmaker: Maker, policy: Policy
+) -> None:
+    args = {"status": "open", "priority": "P3", "limit": 10}
+    result = await execute_tool(sessionmaker, policy, KNOWLEDGE, "search_tickets", args)
+    assert result.structuredContent is not None
+    tickets = result.structuredContent["tickets"]
+    assert {t["key"] for t in tickets} == {"OPS-1003", "OPS-1005", "OPS-1007", "OPS-1010"}
+
+
+async def test_search_tickets_masks_emails_in_descriptions(
+    seeded: AsyncSession, sessionmaker: Maker, policy: Policy
+) -> None:
+    result = await execute_tool(
+        sessionmaker, policy, KNOWLEDGE, "search_tickets", {"query": "notification emails delayed"}
+    )
+    text = result.content[0].text  # type: ignore[union-attr]
+    assert "jane.doe@example.com" not in text
+    assert EMAIL_MASK in text
+
+
+async def test_search_tickets_rejects_unknown_status(
+    seeded: AsyncSession, sessionmaker: Maker, policy: Policy
+) -> None:
+    result = await execute_tool(
+        sessionmaker, policy, KNOWLEDGE, "search_tickets", {"status": "deleted"}
+    )
+    assert result.structuredContent is not None
+    assert result.structuredContent["error"]["code"] == "invalid_input"

@@ -59,6 +59,21 @@ class GetTicketOutput(BaseModel):
     ticket: TicketOut
 
 
+# --- search_tickets --------------------------------------------------------
+class SearchTicketsInput(StrictInput):
+    query: str | None = Field(
+        default=None, min_length=2, max_length=200, description="Keywords; omit to list."
+    )
+    service: Slug | None = None
+    status: TicketStatus | None = None
+    priority: Priority | None = None
+    limit: int = Field(default=5, ge=1, le=10)
+
+
+class SearchTicketsOutput(BaseModel):
+    tickets: list[TicketOut]
+
+
 # --- list_services ---------------------------------------------------------
 class ListServicesInput(StrictInput):
     team: Slug | None = Field(default=None, description="Only services owned by this team.")

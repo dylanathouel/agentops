@@ -15,6 +15,7 @@ def policy() -> Policy:
 def test_knowledge_agent_can_read_but_not_create_tickets(policy: Policy) -> None:
     assert policy.is_allowed("knowledge_agent", "search_docs")
     assert policy.is_allowed("knowledge_agent", "get_ticket")
+    assert policy.is_allowed("knowledge_agent", "search_tickets")
     assert not policy.is_allowed("knowledge_agent", "create_ticket")
 
 

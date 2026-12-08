@@ -65,10 +65,12 @@ async def test_each_agent_only_discovers_its_allowed_tools(
     ops = make_client("ops_agent", policy, sessionmaker, http_factory)
     assert {t.name for t in await knowledge.list_tools()} == {
         "search_docs",
+        "search_tickets",
         "get_ticket",
         "list_services",
     }
     assert {t.name for t in await ops.list_tools()} == {
+        "search_tickets",
         "get_ticket",
         "list_services",
         "create_ticket",

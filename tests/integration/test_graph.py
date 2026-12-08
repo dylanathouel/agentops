@@ -135,7 +135,12 @@ async def test_knowledge_run_calls_mcp_tools_and_completes(
     assert "runbook-payments-5xx" in final["result"]
     assert [s["node"] for s in final["steps"]] == ["planner", "knowledge_agent", "finalizer"]
     # The knowledge agent only ever saw its allowed tools (client-side policy).
-    assert sorted(harness.primary.bound_tools) == ["get_ticket", "list_services", "search_docs"]
+    assert sorted(harness.primary.bound_tools) == [
+        "get_ticket",
+        "list_services",
+        "search_docs",
+        "search_tickets",
+    ]
     # The tool call really went through the MCP server and was audited there.
     async with harness.sessionmaker() as session:
         rows = (await session.scalars(select(ToolCall))).all()

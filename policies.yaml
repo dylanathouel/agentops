@@ -7,9 +7,11 @@
 agents:
   knowledge_agent:
     - search_docs
+    - search_tickets
     - get_ticket
     - list_services
   ops_agent:
+    - search_tickets
     - get_ticket
     - list_services
     - create_ticket
