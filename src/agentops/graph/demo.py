@@ -3,6 +3,9 @@
 Needs ANTHROPIC_API_KEY in .env, the database, and the MCP server running:
     uv run python -m agentops.mcp_server &
     uv run python -m agentops.graph.demo "Find the runbook for payments 500 errors"
+
+A run that proposes a sensitive action stops at the approval step: approving
+it is done through the API (POST /runs/{id}/approve).
 """
 
 import asyncio
@@ -10,38 +13,18 @@ import json
 import sys
 import uuid
 
-from langchain_core.tools import BaseTool
-
-from agentops.agents.ops_agent_sdk import ClaudeSDKOpsAgent
 from agentops.config import get_settings
 from agentops.db.engine import create_engine, create_sessionmaker
 from agentops.graph.builder import build_graph
-from agentops.graph.nodes import Dependencies
 from agentops.graph.persistence import open_persistence
 from agentops.graph.state import initial_state
-from agentops.llm.models import build_model_pair
-from agentops.mcp_client.langchain_tools import load_agent_tools
-from agentops.security.policy import get_policy
+from agentops.graph.wiring import default_dependencies
 
 
 async def main(request: str) -> None:
     settings = get_settings()
     engine = create_engine(settings)
-    policy = get_policy(settings.policy_path)
-
-    async def tool_loader(agent: str, run_id: uuid.UUID) -> list[BaseTool]:
-        return await load_agent_tools(
-            url=settings.mcp_url, agent=agent, run_id=run_id, policy=policy
-        )
-
-    sessionmaker = create_sessionmaker(engine)
-    deps = Dependencies(
-        settings=settings,
-        models=build_model_pair(settings),
-        tool_loader=tool_loader,
-        ops_agent=ClaudeSDKOpsAgent(settings, policy, sessionmaker),
-        sessionmaker=sessionmaker,
-    )
+    deps = default_dependencies(settings, create_sessionmaker(engine))
     run_id = str(uuid.uuid4())
     try:
         async with open_persistence(settings) as (checkpointer, store):
@@ -52,9 +35,11 @@ async def main(request: str) -> None:
             )
     finally:
         await engine.dispose()
-    print(final["result"])
-    print("\nProposed action (held for approval):")
-    print(json.dumps(final.get("proposed_action"), indent=2))
+    if final.get("__interrupt__"):
+        print("Paused for human approval of:")
+        print(json.dumps(final.get("proposed_action"), indent=2))
+    else:
+        print(final["result"])
     print("\nLLM calls:")
     for c in final["llm_calls"]:
         cost = f" ${c['cost_usd']:.4f} (SDK)" if c.get("cost_usd") is not None else ""

@@ -6,114 +6,36 @@ server (in-process) with its policy, guardrails and audit log.
 
 import uuid
 from collections.abc import AsyncIterator
-from typing import Any
 
 import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.store.postgres.aio import AsyncPostgresStore
+from langgraph.types import Command
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from agentops.agents.ops_agent_fake import FakeOpsAgent
 from agentops.config import Settings
-from agentops.db.models import Ticket, ToolCall
+from agentops.db.models import Run, Ticket, ToolCall
 from agentops.graph.builder import build_graph
 from agentops.graph.memory import set_preferences
-from agentops.graph.nodes import Dependencies
 from agentops.graph.persistence import open_persistence
-from agentops.graph.state import AgentState, Plan, PlanStep, initial_state
-from agentops.llm.fake import ScriptedChatModel
-from agentops.llm.resilience import ModelPair
-from agentops.mcp_client.client import HttpClientFactory
-from agentops.mcp_client.langchain_tools import load_agent_tools
-from agentops.security.policy import Policy
-from tests.conftest import MCP_URL
+from agentops.graph.state import AgentState, initial_state
+from tests.harness import (
+    KNOWLEDGE_SCRIPT,
+    REQUEST,
+    Harness,
+    full_plan,
+    knowledge_plan,
+    tool_call,
+)
 from tests.llm_errors import overloaded
 
-REQUEST = (
-    "The payments service returns 500 errors since this morning, find the runbook "
-    "and open a P1 ticket for the backend team"
-)
-
-
-def tool_call(name: str, args: dict[str, Any]) -> AIMessage:
-    return AIMessage(
-        content="", tool_calls=[{"name": name, "args": args, "id": f"call_{uuid.uuid4().hex[:8]}"}]
-    )
-
-
-def knowledge_plan() -> Plan:
-    return Plan(steps=[PlanStep(agent="knowledge_agent", instruction="Find the payments runbook")])
-
-
-def full_plan() -> Plan:
-    return Plan(
-        steps=[
-            PlanStep(agent="knowledge_agent", instruction="Find the payments 500 runbook"),
-            PlanStep(agent="ops_agent", instruction="Open a P1 ticket for backend on payments"),
-        ]
-    )
-
-
-KNOWLEDGE_SCRIPT: list[Any] = [
-    tool_call("search_docs", {"query": "payments 500 errors runbook"}),
-    AIMessage("The runbook is runbook-payments-5xx: check pool, provider, recent deploys."),
-]
-
-
-class Harness:
-    """Builds graphs on fresh persistence, with scripted models."""
-
-    def __init__(
-        self,
-        settings: Settings,
-        sessionmaker: async_sessionmaker[AsyncSession],
-        policy: Policy,
-        http_factory: HttpClientFactory,
-    ) -> None:
-        self.settings = settings.model_copy(update={"llm_retry_base_s": 0})
-        self.sessionmaker = sessionmaker
-        self.policy = policy
-        self.http_factory = http_factory
-        self.primary = ScriptedChatModel()
-        self.fallback = ScriptedChatModel()
-
-    def deps(self) -> Dependencies:
-        async def tool_loader(agent: str, run_id: uuid.UUID) -> list[Any]:
-            return await load_agent_tools(
-                url=MCP_URL,
-                agent=agent,
-                run_id=run_id,
-                policy=self.policy,
-                http_client_factory=self.http_factory,
-            )
-
-        return Dependencies(
-            settings=self.settings,
-            models=ModelPair("primary-model", self.primary, "fallback-model", self.fallback),
-            tool_loader=tool_loader,
-            ops_agent=FakeOpsAgent(),
-            sessionmaker=self.sessionmaker,
-        )
+Persistence = tuple[AsyncPostgresSaver, AsyncPostgresStore]
 
 
 @pytest.fixture
-async def harness(
-    seeded: AsyncSession,
-    settings: Settings,
-    sessionmaker: async_sessionmaker[AsyncSession],
-    policy: Policy,
-    http_factory: HttpClientFactory,
-) -> Harness:
-    return Harness(settings, sessionmaker, policy, http_factory)
-
-
-@pytest.fixture
-async def persistence(
-    settings: Settings, migrated_db: None
-) -> AsyncIterator[tuple[AsyncPostgresSaver, AsyncPostgresStore]]:
+async def persistence(settings: Settings, migrated_db: None) -> AsyncIterator[Persistence]:
     async with open_persistence(settings) as (checkpointer, store):
         yield checkpointer, store
 
@@ -124,7 +46,7 @@ def new_run(user_id: str = "alice", request: str = REQUEST) -> tuple[AgentState,
 
 
 async def test_knowledge_run_calls_mcp_tools_and_completes(
-    harness: Harness, persistence: tuple[AsyncPostgresSaver, AsyncPostgresStore]
+    harness: Harness, persistence: Persistence
 ) -> None:
     harness.primary.script = [knowledge_plan(), *KNOWLEDGE_SCRIPT]
     graph = build_graph(harness.deps(), *persistence)
@@ -153,33 +75,114 @@ async def test_knowledge_run_calls_mcp_tools_and_completes(
     assert "runbook-payments-5xx" in str(tool_message.content)
 
 
-async def test_router_follows_the_plan_and_ops_proposes_without_executing(
-    harness: Harness, persistence: tuple[AsyncPostgresSaver, AsyncPostgresStore]
+async def test_router_follows_the_plan_and_pauses_before_the_sensitive_action(
+    harness: Harness, persistence: Persistence
 ) -> None:
     harness.primary.script = [full_plan(), *KNOWLEDGE_SCRIPT]
     graph = build_graph(harness.deps(), *persistence)
     state, config = new_run()
 
-    final = await graph.ainvoke(state, config)
+    paused = await graph.ainvoke(state, config)
 
-    assert [s["node"] for s in final["steps"]] == [
-        "planner",
-        "knowledge_agent",
-        "ops_agent",
-        "finalizer",
-    ]
-    action = final["proposed_action"]
+    assert [s["node"] for s in paused["steps"]] == ["planner", "knowledge_agent", "ops_agent"]
+    # The run is paused in the approval node, waiting for a human.
+    (pending,) = paused["__interrupt__"]
+    assert pending.value["type"] == "approval"
+    action = pending.value["action"]
     assert action["tool"] == "create_ticket"
     assert action["arguments"]["priority"] == "P1"
     assert action["arguments"]["team"] == "backend"
     assert action["arguments"]["service"] == "payments"
-    # Proposed only: no ticket exists (execution needs a human approval, phase 5).
+    assert (await graph.aget_state(config)).next == ("approval",)
+    # Proposed only: no ticket exists.
     async with harness.sessionmaker() as session:
         assert await session.scalar(select(Ticket).where(Ticket.created_by_run.isnot(None))) is None
 
 
+async def test_rejected_action_is_never_executed(
+    harness: Harness, persistence: Persistence
+) -> None:
+    harness.primary.script = [full_plan(), *KNOWLEDGE_SCRIPT]
+    graph = build_graph(harness.deps(), *persistence)
+    state, config = new_run()
+    await graph.ainvoke(state, config)
+
+    final = await graph.ainvoke(
+        Command(resume={"approved": False, "reviewer": "bob", "comment": "duplicate"}), config
+    )
+
+    assert [s["node"] for s in final["steps"]][-2:] == ["approval", "finalizer"]
+    assert "Rejected by bob" in final["result"]
+    async with harness.sessionmaker() as session:
+        calls = (await session.scalars(select(ToolCall.tool))).all()
+        assert "create_ticket" not in calls
+        assert await session.scalar(select(Ticket).where(Ticket.created_by_run.isnot(None))) is None
+
+
+async def test_graph_approval_alone_is_not_enough_the_mcp_server_checks_the_database(
+    harness: Harness, persistence: Persistence
+) -> None:
+    """Defense in depth: resuming the graph with "approved" while the `runs` row
+    holds no approval (e.g. a bug, or someone driving the graph directly) does
+    not create the ticket: the MCP server refuses it."""
+    harness.primary.script = [full_plan(), *KNOWLEDGE_SCRIPT]
+    graph = build_graph(harness.deps(), *persistence)
+    state, config = new_run()
+    await graph.ainvoke(state, config)
+
+    final = await graph.ainvoke(Command(resume={"approved": True, "reviewer": "bob"}), config)
+
+    assert final["action_result"]["ok"] is False
+    assert final["action_result"]["error"]["code"] == "approval_required"
+    async with harness.sessionmaker() as session:
+        row = await session.scalar(select(ToolCall).where(ToolCall.tool == "create_ticket"))
+    assert row is not None
+    assert (row.agent, row.status, row.side) == ("executor", "denied", "server")
+
+
+async def test_approved_action_is_executed_once_by_the_executor(
+    harness: Harness, persistence: Persistence
+) -> None:
+    harness.primary.script = [full_plan(), *KNOWLEDGE_SCRIPT]
+    graph = build_graph(harness.deps(), *persistence)
+    state, config = new_run()
+    paused = await graph.ainvoke(state, config)
+    # What the API does on approve: record the decision on the run row first.
+    async with harness.sessionmaker() as session:
+        session.add(
+            Run(
+                id=uuid.UUID(state["run_id"]),
+                user_id="alice",
+                request=REQUEST,
+                status="running",
+                pending_action=paused["proposed_action"],
+                approval_status="approved",
+            )
+        )
+        await session.commit()
+
+    final = await graph.ainvoke(Command(resume={"approved": True, "reviewer": "bob"}), config)
+
+    assert [s["node"] for s in final["steps"]][-3:] == ["approval", "execute_action", "finalizer"]
+    key = final["action_result"]["data"]["ticket"]["key"]
+    assert key.startswith("OPS-")
+    assert "Done after approval: create_ticket (P1, team backend)" in final["result"]
+    # Replaying the approved call (e.g. a retry) returns the same ticket.
+    replay = await harness.mcp_client("executor", uuid.UUID(state["run_id"])).call_tool(
+        "create_ticket", paused["proposed_action"]["arguments"]
+    )
+    assert replay.ok and replay.data["created"] is False and replay.data["ticket"]["key"] == key
+    async with harness.sessionmaker() as session:
+        tickets = (
+            await session.scalars(
+                select(Ticket).where(Ticket.created_by_run == uuid.UUID(state["run_id"]))
+            )
+        ).all()
+    assert len(tickets) == 1
+
+
 async def test_a_tool_the_agent_was_not_given_is_refused_client_side(
-    harness: Harness, persistence: tuple[AsyncPostgresSaver, AsyncPostgresStore]
+    harness: Harness, persistence: Persistence
 ) -> None:
     harness.primary.script = [
         knowledge_plan(),
@@ -199,7 +202,7 @@ async def test_a_tool_the_agent_was_not_given_is_refused_client_side(
 
 
 async def test_fallback_model_is_used_and_recorded_in_the_state(
-    harness: Harness, persistence: tuple[AsyncPostgresSaver, AsyncPostgresStore]
+    harness: Harness, persistence: Persistence
 ) -> None:
     # The primary is overloaded for the planner call (3 attempts), then works.
     harness.primary.script = [overloaded(), overloaded(), overloaded(), *KNOWLEDGE_SCRIPT]
@@ -210,10 +213,11 @@ async def test_fallback_model_is_used_and_recorded_in_the_state(
     final = await graph.ainvoke(state, config)
 
     planner_call, *agent_calls = final["llm_calls"]
-    assert planner_call["model"] == "fallback-model"
+    assert planner_call["model"] == harness.settings.fallback_model
     assert planner_call["fallback_used"] is True
     assert planner_call["attempts"] == 4
-    assert all(c["model"] == "primary-model" and not c["fallback_used"] for c in agent_calls)
+    primary = harness.settings.primary_model
+    assert all(c["model"] == primary and not c["fallback_used"] for c in agent_calls)
 
 
 async def test_run_state_survives_a_restart(
@@ -243,7 +247,7 @@ async def test_run_state_survives_a_restart(
 
 
 async def test_long_term_memory_is_shared_across_runs_of_a_user(
-    harness: Harness, persistence: tuple[AsyncPostgresSaver, AsyncPostgresStore]
+    harness: Harness, persistence: Persistence
 ) -> None:
     _, store = persistence
     user = f"user-{uuid.uuid4().hex[:6]}"

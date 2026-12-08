@@ -35,6 +35,11 @@ class AgentState(TypedDict):
     findings: Annotated[list[str], operator.add]
     # Sensitive action proposed by the ops agent: {"tool": ..., "arguments": {...}}.
     proposed_action: NotRequired[dict[str, Any] | None]
+    # The human decision, given when the run is resumed:
+    # {"approved": bool, "reviewer": str, "comment": str | None}.
+    approval: NotRequired[dict[str, Any]]
+    # Outcome of the approved action: {"ok": bool, "data": {...}, "error": {...}}.
+    action_result: NotRequired[dict[str, Any]]
     # Final answer for the user.
     result: NotRequired[str]
     # One entry per LLM call: node, model actually used, fallback flag, tokens...

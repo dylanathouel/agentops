@@ -8,12 +8,14 @@ every test session by running the Alembic migrations from scratch.
 import asyncio
 import os
 from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 
 import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
 from dotenv import load_dotenv
+from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from starlette.applications import Starlette
@@ -25,6 +27,7 @@ from agentops.db.seed import seed
 from agentops.mcp_client.client import HttpClientFactory
 from agentops.mcp_server.server import create_mcp_app
 from agentops.security.policy import Policy, load_policy
+from tests.harness import Harness
 
 load_dotenv()  # picks up TEST_DATABASE_URL from .env locally; CI sets it directly
 
@@ -93,31 +96,41 @@ def policy() -> Policy:
     return load_policy("policies.yaml")
 
 
-# --- MCP server running in-process --------------------------------------------------
-MCP_URL = "http://mcp.test/mcp"
+# --- ASGI apps running in-process ---------------------------------------------------
+@asynccontextmanager
+async def running_lifespan(app: Starlette) -> AsyncIterator[None]:
+    """Run an app's lifespan (startup ... shutdown) around the block.
 
-
-@pytest.fixture
-async def mcp_app(settings: Settings) -> AsyncIterator[Starlette]:
-    """The MCP app with its lifespan running (it starts the SDK session manager).
-
-    The lifespan opens an anyio task group, which must be entered and exited by
-    the same asyncio task. pytest-asyncio runs fixture setup and teardown in
+    A lifespan may open an anyio task group, which must be entered and exited
+    by the same asyncio task. pytest-asyncio runs fixture setup and teardown in
     different tasks, so the lifespan is held open by a dedicated task instead.
     """
-    app = create_mcp_app(settings)
     started, stop = asyncio.Event(), asyncio.Event()
 
-    async def hold_lifespan() -> None:
+    async def hold() -> None:
         async with app.router.lifespan_context(app):
             started.set()
             await stop.wait()
 
-    task = asyncio.create_task(hold_lifespan())
-    await started.wait()
-    yield app
-    stop.set()
-    await task
+    task = asyncio.create_task(hold())
+    startup = asyncio.create_task(started.wait())
+    await asyncio.wait([task, startup], return_when=asyncio.FIRST_COMPLETED)
+    if task.done():  # startup failed: surface its exception
+        startup.cancel()
+        task.result()
+    try:
+        yield
+    finally:
+        stop.set()
+        await task
+
+
+@pytest.fixture
+async def mcp_app(settings: Settings) -> AsyncIterator[Starlette]:
+    """The MCP app with its lifespan running (it starts the SDK session manager)."""
+    app = create_mcp_app(settings)
+    async with running_lifespan(app):
+        yield app
 
 
 @pytest.fixture
@@ -137,3 +150,25 @@ def http_factory(mcp_app: Starlette) -> HttpClientFactory:
         )
 
     return factory
+
+
+@pytest.fixture
+async def harness(
+    seeded: AsyncSession,
+    settings: Settings,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    policy: Policy,
+    http_factory: HttpClientFactory,
+) -> Harness:
+    """Graph dependencies with scripted LLMs, on a freshly seeded database."""
+    return Harness(settings, sessionmaker, policy, http_factory)
+
+
+@pytest.fixture
+async def api(settings: Settings, harness: Harness) -> AsyncIterator[httpx.AsyncClient]:
+    """The full API (lifespan included: checkpointer, store, graph) with scripted LLMs."""
+    app: FastAPI = create_app(settings, dependencies=lambda _s, _sm: harness.deps())
+    async with running_lifespan(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+            yield c

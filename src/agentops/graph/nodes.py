@@ -11,7 +11,15 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import BaseTool
 from langgraph.runtime import Runtime
+from langgraph.types import interrupt
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from tenacity import (
+    AsyncRetrying,
+    RetryError,
+    retry_if_result,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from agentops.agents.knowledge_agent import run_knowledge_agent
 from agentops.agents.ops import OpsAgent, OpsTask
@@ -21,9 +29,14 @@ from agentops.graph.memory import load_memory, remember_run, render_memory
 from agentops.graph.state import AgentState, Plan
 from agentops.llm.resilience import ModelPair, invoke_with_fallback
 from agentops.llm.usage import call_record
+from agentops.mcp_client.client import MCPToolClient, ToolResult
 
 # Loads the MCP tools an agent may use, for one run: (agent, run_id) -> tools.
 ToolLoader = Callable[[str, uuid.UUID], Awaitable[list[BaseTool]]]
+# Builds an MCP client for one agent in one run: (agent, run_id) -> client.
+MCPClientFactory = Callable[[str, uuid.UUID], MCPToolClient]
+
+EXECUTOR = "executor"  # identity of the deterministic node that runs approved actions
 
 
 @dataclass
@@ -35,6 +48,7 @@ class Dependencies:
     tool_loader: ToolLoader
     ops_agent: OpsAgent
     sessionmaker: async_sessionmaker[AsyncSession]
+    mcp_client_factory: MCPClientFactory
 
 
 def log_step(node: str, detail: str) -> dict[str, Any]:
@@ -42,10 +56,21 @@ def log_step(node: str, detail: str) -> dict[str, Any]:
 
 
 def route(state: AgentState) -> str:
-    """After the planner and after each agent: run the next planned step, or finish."""
+    """After the planner and after each agent: run the next planned step, or finish.
+
+    A proposed sensitive action that has not been decided yet always goes to
+    the approval node first.
+    """
+    if state.get("proposed_action") and state.get("approval") is None:
+        return "approval"
     plan = state.get("plan", [])
     index = state.get("current_step", 0)
     return str(plan[index]["agent"]) if index < len(plan) else "finalizer"
+
+
+def route_after_approval(state: AgentState) -> str:
+    approval = state.get("approval") or {}
+    return "execute_action" if approval.get("approved") else route(state)
 
 
 class AgentNodes:
@@ -126,22 +151,78 @@ class AgentNodes:
             "steps": [log_step("ops_agent", result.summary)],
         }
 
+    async def approval(self, state: AgentState) -> dict[str, Any]:
+        """Pause the run until a human approves or rejects the proposed action.
+
+        On resume, LangGraph re-executes this node from the start and
+        `interrupt` returns the human decision (from Command(resume=...)).
+        So this node must do nothing else: any code before `interrupt`
+        would run twice.
+        """
+        decision = interrupt({"type": "approval", "action": state.get("proposed_action")})
+        verdict = "approved" if decision.get("approved") else "rejected"
+        return {
+            "approval": decision,
+            "steps": [log_step("approval", f"{verdict} by {decision.get('reviewer', 'unknown')}")],
+        }
+
+    async def execute_action(self, state: AgentState) -> dict[str, Any]:
+        """Run the approved action, deterministically: no LLM decides anything here.
+
+        The MCP server re-checks that this exact action was approved for this run,
+        and create_ticket is idempotent per run, so a replay never duplicates it.
+        Retries only on retryable (transient) tool errors.
+        """
+        action = state.get("proposed_action") or {}
+        client = self.deps.mcp_client_factory(EXECUTOR, uuid.UUID(state["run_id"]))
+        retrying = AsyncRetrying(
+            stop=stop_after_attempt(self.deps.settings.llm_max_attempts),
+            wait=wait_exponential(multiplier=self.deps.settings.llm_retry_base_s, max=20),
+            retry=retry_if_result(lambda r: r.error is not None and r.error.retryable),
+        )
+        result: ToolResult
+        try:
+            result = await retrying(client.call_tool, action["tool"], action["arguments"])
+        except RetryError as exc:  # still failing after the last attempt
+            result = exc.last_attempt.result()
+        outcome = {
+            "ok": result.ok,
+            "data": result.data,
+            "error": result.error.model_dump(mode="json") if result.error else None,
+        }
+        if result.ok:
+            detail = f"{action['tool']} succeeded: {result.data.get('ticket', {}).get('key')}"
+        else:
+            detail = f"{action['tool']} failed: {result.error.message if result.error else '?'}"
+        return {"action_result": outcome, "steps": [log_step("execute_action", detail)]}
+
     async def finalizer(self, state: AgentState, runtime: Runtime[None]) -> dict[str, Any]:
         # Deterministic on purpose: no extra LLM call (cost, latency) and no risk
         # of the final answer contradicting what the agents actually did.
         lines = [f"Request: {state['request']}", "", "Findings:"]
         lines += [f"- {f}" for f in state.get("findings", [])] or ["- none"]
+        outcome = "answered"
         action = state.get("proposed_action")
         if action:
             args = action["arguments"]
-            lines += [
-                "",
-                f"Proposed action: {action['tool']} ({args.get('priority')}, "
-                f"team {args.get('team')}): {args.get('title')}",
-            ]
+            what = (
+                f"{action['tool']} ({args.get('priority')}, team {args.get('team')}): "
+                f"{args.get('title')}"
+            )
+            approval = state.get("approval") or {}
+            executed = state.get("action_result") or {}
+            if not approval.get("approved"):
+                outcome = f"{action['tool']} rejected"
+                lines += ["", f"Rejected by {approval.get('reviewer', 'a human')}: {what}"]
+            elif executed.get("ok"):
+                key = executed["data"].get("ticket", {}).get("key")
+                outcome = f"{action['tool']} done ({key})"
+                lines += ["", f"Done after approval: {what} -> {key}"]
+            else:
+                outcome = f"{action['tool']} failed"
+                lines += ["", f"Approved but failed: {what} -> {executed.get('error')}"]
         result = "\n".join(lines)
 
         assert runtime.store is not None  # noqa: S101
-        outcome = f"proposed {action['tool']}" if action else "answered"
         await remember_run(runtime.store, state["user_id"], state["request"], outcome)
         return {"result": result, "steps": [log_step("finalizer", "run completed")]}

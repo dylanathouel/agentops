@@ -14,7 +14,7 @@ from starlette.applications import Starlette
 from agentops.db.models import ToolCall
 from agentops.mcp_client.client import HttpClientFactory, MCPToolClient, parse_result
 from agentops.security.policy import Policy
-from tests.conftest import MCP_URL as URL
+from tests.harness import MCP_URL as URL
 
 
 def make_client(

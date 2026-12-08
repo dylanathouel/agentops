@@ -1,34 +1,56 @@
 """FastAPI application factory.
 
 Run locally with:  uv run uvicorn agentops.api.main:app --port 8080
+(the MCP server must run too: uv run python -m agentops.mcp_server)
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agentops.api.routes_health import router as health_router
+from agentops.api.routes_runs import router as runs_router
+from agentops.api.runner import RunExecutor
 from agentops.config import Settings, get_settings
 from agentops.db.engine import create_engine, create_sessionmaker
+from agentops.graph.builder import build_graph
+from agentops.graph.nodes import Dependencies
+from agentops.graph.persistence import open_persistence
+from agentops.graph.wiring import default_dependencies
+
+# Builds the graph's dependencies; tests pass one with scripted models.
+DependenciesFactory = Callable[[Settings, async_sessionmaker[AsyncSession]], Dependencies]
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    dependencies: DependenciesFactory = default_dependencies,
+) -> FastAPI:
     settings = settings or get_settings()
     # The engine is created eagerly (it connects lazily), so it is available
-    # even when the ASGI lifespan is not run, e.g. in tests.
+    # even when the ASGI lifespan is not run, e.g. in the health tests.
     engine = create_engine(settings)
+    sessionmaker = create_sessionmaker(engine)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        yield
+        # One LangGraph checkpointer + store (and their connection pool) for
+        # the whole process, shared by all runs.
+        async with open_persistence(settings) as (checkpointer, store):
+            graph = build_graph(dependencies(settings, sessionmaker), checkpointer, store)
+            app.state.store = store
+            app.state.executor = RunExecutor(graph, sessionmaker)
+            yield
         await engine.dispose()  # close pooled connections on shutdown
 
     app = FastAPI(title="AgentOps", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = engine
-    app.state.sessionmaker = create_sessionmaker(engine)
+    app.state.sessionmaker = sessionmaker
     app.include_router(health_router)
+    app.include_router(runs_router)
     return app
 
 
