@@ -39,10 +39,12 @@ def create_app(
         # One LangGraph checkpointer + store (and their connection pool) for
         # the whole process, shared by all runs.
         async with open_persistence(settings) as (checkpointer, store):
-            graph = build_graph(dependencies(settings, sessionmaker), checkpointer, store)
+            deps = dependencies(settings, sessionmaker)
+            graph = build_graph(deps, checkpointer, store)
             app.state.store = store
-            app.state.executor = RunExecutor(graph, sessionmaker)
+            app.state.executor = RunExecutor(graph, sessionmaker, deps.tracer)
             yield
+        deps.tracer.shutdown()  # send the last buffered traces
         await engine.dispose()  # close pooled connections on shutdown
 
     app = FastAPI(title="AgentOps", version="0.1.0", lifespan=lifespan)

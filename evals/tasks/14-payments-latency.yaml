@@ -1,0 +1,12 @@
+id: payments-latency
+description: Runbook procedure for latency (scale out), no ticket asked.
+request: >-
+  Payments p99 latency has been at 1.2 seconds for 15 minutes. What does the
+  runbook say I should do?
+expect:
+  agents: [knowledge_agent]
+  tools: [search_docs]
+  approval: false
+  answer_contains: [replicas]
+  status: completed
+  ticket_created: false

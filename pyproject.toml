@@ -11,6 +11,7 @@ dependencies = [
     "fastapi>=0.165.2",
     "langchain-anthropic>=1.9.0",
     "langchain-mcp-adapters>=0.3.2",
+    "langfuse>=5.3.0",
     "langgraph>=1.2.25",
     "langgraph-checkpoint-postgres>=3.2.1",
     "mcp>=1.24,<2",
@@ -58,7 +59,7 @@ select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "SIM"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src"]
+files = ["src", "evals"]
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]

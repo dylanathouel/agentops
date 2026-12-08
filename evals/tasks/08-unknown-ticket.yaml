@@ -1,0 +1,10 @@
+id: unknown-ticket
+description: A ticket that does not exist; the structured not_found error must not break the run.
+request: Show me the details of ticket OPS-9999.
+expect:
+  agents: [knowledge_agent]
+  tools: [get_ticket]
+  approval: false
+  answer_contains: [OPS-9999]
+  status: completed
+  ticket_created: false

@@ -1,0 +1,12 @@
+id: rejected-ticket
+description: The reviewer rejects the proposed ticket; nothing is created.
+request: >-
+  Notification emails are delayed again, open a P2 ticket for the platform team
+  on the notifications service
+decision: reject
+expect:
+  agents: [knowledge_agent, ops_agent]
+  approval: true
+  action: {tool: create_ticket, priority: P2, team: platform, service: notifications}
+  status: rejected
+  ticket_created: false

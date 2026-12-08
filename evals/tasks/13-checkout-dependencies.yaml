@@ -1,0 +1,9 @@
+id: checkout-dependencies
+description: Question that needs the right runbook (checkout depends on payments first).
+request: Checkout is failing for customers. Which dependency should I check first?
+expect:
+  agents: [knowledge_agent]
+  tools: [search_docs]
+  approval: false
+  answer_contains: [payments]
+  status: completed

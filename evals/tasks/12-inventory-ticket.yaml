@@ -1,0 +1,10 @@
+id: inventory-ticket
+description: Ticket request without team; the owning team comes from the service catalog.
+request: The nightly inventory sync failed again, please open a ticket for it.
+decision: approve
+expect:
+  agents: [knowledge_agent, ops_agent]
+  approval: true
+  action: {tool: create_ticket, team: supply, service: inventory}
+  status: completed
+  ticket_created: true

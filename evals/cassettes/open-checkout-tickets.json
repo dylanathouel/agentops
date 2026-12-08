@@ -1,0 +1,217 @@
+{
+ "262bc5c2d27ecc7ac9cc3a6b": [
+  {
+   "llm_output": {
+    "container": null,
+    "diagnostics": null,
+    "id": "msg_011ChpB2pUwcHU94i9A9g4YU",
+    "model": "claude-sonnet-5-5",
+    "model_name": "claude-sonnet-5-5",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "inference_geo": "global",
+     "input_tokens": 774,
+     "output_tokens": 88,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": null,
+     "service_tier": "standard",
+     "speed": "standard"
+    }
+   },
+   "message": {
+    "data": {
+     "additional_kwargs": {},
+     "content": "{\"steps\":[{\"agent\":\"knowledge_agent\",\"instruction\":\"List all currently open tickets for the checkout service. For each ticket, include its ID, title, status, priority, assignee and creation date if available. If no open tickets exist, state that clearly.\"}]}",
+     "id": "lc_59b672d3-0e7a-413d-b0aa-e8a92a0f35c5",
+     "invalid_tool_calls": [],
+     "name": null,
+     "response_metadata": {
+      "finish_reason": "end_turn",
+      "finish_state": "complete",
+      "model_provider": "anthropic",
+      "normalized_finish_reason": "stop"
+     },
+     "tool_calls": [],
+     "type": "ai",
+     "usage_metadata": {
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0,
+       "ephemeral_1h_input_tokens": 0,
+       "ephemeral_5m_input_tokens": 0
+      },
+      "input_tokens": 774,
+      "output_token_details": {
+       "reasoning": 0
+      },
+      "output_tokens": 88,
+      "total_tokens": 862
+     }
+    },
+    "type": "ai"
+   }
+  }
+ ],
+ "631693a2acab3750bf0b52be": [
+  {
+   "llm_output": {
+    "container": null,
+    "diagnostics": null,
+    "id": "msg_011ChpB32EdNM9ML4P2ANEJS",
+    "model": "claude-sonnet-5-5",
+    "model_name": "claude-sonnet-5-5",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "inference_geo": "global",
+     "input_tokens": 1832,
+     "output_tokens": 259,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": null,
+     "service_tier": "standard",
+     "speed": "standard"
+    }
+   },
+   "message": {
+    "data": {
+     "additional_kwargs": {},
+     "content": "The checkout service has 2 open tickets. The results didn't include an assignee field, so I can't give assignees. Both tickets list the owning team as backend.\n\n| ID | Title | Status | Priority | Team | Created |\n|---|---|---|---|---|---|\n| OPS-1003 | Checkout button unresponsive on Safari | open | P3 | backend | 2026-11-20 |\n| OPS-1010 | Load test checkout before Black Friday | open | P3 | backend | 2026-11-15 |\n\n- **OPS-1003:** Support reported a frontend bug, reproduced on Safari 19.\n- **OPS-1010:** The load test target is 3x last year's peak traffic.\n\nI searched with a limit of 10 and got only 2 results, so the list should be complete.",
+     "id": "lc_149a2504-25d8-4d8a-908e-7f9693646611",
+     "invalid_tool_calls": [],
+     "name": null,
+     "response_metadata": {
+      "finish_reason": "end_turn",
+      "finish_state": "complete",
+      "model_provider": "anthropic",
+      "normalized_finish_reason": "stop"
+     },
+     "tool_calls": [],
+     "type": "ai",
+     "usage_metadata": {
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0,
+       "ephemeral_1h_input_tokens": 0,
+       "ephemeral_5m_input_tokens": 0
+      },
+      "input_tokens": 1832,
+      "output_token_details": {
+       "reasoning": 0
+      },
+      "output_tokens": 259,
+      "total_tokens": 2091
+     }
+    },
+    "type": "ai"
+   }
+  }
+ ],
+ "d272565e09889daa3ea0370e": [
+  {
+   "llm_output": {
+    "container": null,
+    "diagnostics": null,
+    "id": "msg_011ChpB2vXafgfA3c8V4ZUnc",
+    "model": "claude-sonnet-5-5",
+    "model_name": "claude-sonnet-5-5",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "usage": {
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "inference_geo": "global",
+     "input_tokens": 1510,
+     "output_tokens": 94,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": null,
+     "service_tier": "standard",
+     "speed": "standard"
+    }
+   },
+   "message": {
+    "data": {
+     "additional_kwargs": {},
+     "content": [
+      {
+       "caller": {
+        "type": "direct"
+       },
+       "id": "toolu_01JRBH5Mhesu712hAP1dzkKG",
+       "input": {
+        "limit": 10,
+        "service": "checkout",
+        "status": "open"
+       },
+       "name": "search_tickets",
+       "toolset_name": null,
+       "type": "tool_use"
+      }
+     ],
+     "id": "lc_a5950a62-b40a-4745-a841-8ad03d525972",
+     "invalid_tool_calls": [],
+     "name": null,
+     "response_metadata": {
+      "finish_reason": "tool_use",
+      "finish_state": "complete",
+      "model_provider": "anthropic",
+      "normalized_finish_reason": "tool_call"
+     },
+     "tool_calls": [
+      {
+       "args": {
+        "limit": 10,
+        "service": "checkout",
+        "status": "open"
+       },
+       "id": "toolu_01JRBH5Mhesu712hAP1dzkKG",
+       "name": "search_tickets",
+       "type": "tool_call"
+      }
+     ],
+     "type": "ai",
+     "usage_metadata": {
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0,
+       "ephemeral_1h_input_tokens": 0,
+       "ephemeral_5m_input_tokens": 0
+      },
+      "input_tokens": 1510,
+      "output_token_details": {
+       "reasoning": 0
+      },
+      "output_tokens": 94,
+      "total_tokens": 1604
+     }
+    },
+    "type": "ai"
+   }
+  }
+ ]
+}

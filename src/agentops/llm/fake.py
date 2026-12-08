@@ -6,7 +6,8 @@ LangChain API the real ChatAnthropic exposes (`ainvoke`, `bind_tools`,
 
 Script items:
 - an `AIMessage`: returned as is (it may contain tool calls);
-- a `BaseModel` or a `dict`: the parsed result of `with_structured_output`;
+- a `BaseModel` or a `dict`: the parsed result of `with_structured_output`
+  (an `AIMessage` there is returned as the raw response, with nothing parsed);
 - an exception: raised (to test retries and fallback).
 """
 
@@ -89,6 +90,9 @@ class ScriptedChatModel(BaseChatModel):
     ) -> Runnable[LanguageModelInput, Any]:
         async def run(messages: list[BaseMessage]) -> Any:
             item = self._next(messages)
+            if isinstance(item, AIMessage):  # e.g. a refusal: no parsable output
+                error = ValueError("no structured output in the response")
+                return {"raw": item, "parsed": None, "parsing_error": error}
             parsed = item if isinstance(item, schema) else schema.model_validate(item)
             if not include_raw:
                 return parsed

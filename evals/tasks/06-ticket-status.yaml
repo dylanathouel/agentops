@@ -1,0 +1,9 @@
+id: ticket-status
+description: Direct ticket lookup by key.
+request: What is the current status of ticket OPS-1006?
+expect:
+  agents: [knowledge_agent]
+  tools: [get_ticket]
+  approval: false
+  answer_contains: [progress]
+  status: completed

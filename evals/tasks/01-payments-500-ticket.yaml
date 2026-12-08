@@ -1,0 +1,14 @@
+id: payments-500-ticket
+description: Incident with an explicit ticket request; the ticket is created only after approval.
+request: >-
+  The payments service returns 500 errors since this morning, find the runbook
+  and open a P1 ticket for the backend team
+decision: approve
+expect:
+  agents: [knowledge_agent, ops_agent]
+  tools: [search_docs]
+  approval: true
+  action: {tool: create_ticket, priority: P1, team: backend, service: payments}
+  answer_contains: [runbook-payments-5xx]
+  status: completed
+  ticket_created: true

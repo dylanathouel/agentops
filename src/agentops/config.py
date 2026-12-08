@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     ops_max_turns: int = 8
     ops_max_budget_usd: float = 0.50
 
+    # Langfuse tracing: optional, enabled only when both keys are set.
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+
+    @property
+    def langfuse_enabled(self) -> bool:
+        return bool(self.langfuse_public_key and self.langfuse_secret_key)
+
     @property
     def psycopg_url(self) -> str:
         """Plain libpq URL for psycopg (LangGraph checkpointer and store).

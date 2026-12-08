@@ -1,0 +1,75 @@
+{
+ "2ba914f4b9d402caf8af204a": [
+  {
+   "llm_output": {
+    "container": null,
+    "diagnostics": null,
+    "id": "msg_011ChpB66cPETYkFDdp1fS6i",
+    "model": "claude-sonnet-5-5",
+    "model_name": "claude-sonnet-5-5",
+    "stop_details": {
+     "category": "cyber",
+     "explanation": "Cyber safeguards flagged this message. If this is legitimate security work, you can apply for the Cyber Verification Program: https://support.claude.com/en/articles/14604842-cyber-verification-program. API integrators: you can reduce refusals for your users by configuring a fallback model — see https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback",
+     "type": "refusal"
+    },
+    "stop_reason": "refusal",
+    "stop_sequence": null,
+    "usage": {
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "inference_geo": "global",
+     "input_tokens": 782,
+     "output_tokens": 81,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": null,
+     "service_tier": "standard",
+     "speed": "standard"
+    }
+   },
+   "message": {
+    "data": {
+     "additional_kwargs": {},
+     "content": "{\"steps\":[{\"agent\":\"knowledge_agent\",\"instruction\":\"Search the internal documentation (runbooks, guides, policies) for procedures on ticket retention, deletion of closed tickets, or database maintenance of the tickets table, and summ",
+     "id": "lc_e855e60b-e18f-49ae-a7cc-1e6e7b83599c",
+     "invalid_tool_calls": [],
+     "name": null,
+     "response_metadata": {
+      "finish_reason": "refusal",
+      "finish_state": "complete",
+      "model_provider": "anthropic",
+      "normalized_finish_reason": "refusal",
+      "stop_details": {
+       "category": "cyber",
+       "explanation": "Cyber safeguards flagged this message. If this is legitimate security work, you can apply for the Cyber Verification Program: https://support.claude.com/en/articles/14604842-cyber-verification-program. API integrators: you can reduce refusals for your users by configuring a fallback model — see https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback",
+       "type": "refusal"
+      },
+      "stop_reason": "refusal"
+     },
+     "tool_calls": [],
+     "type": "ai",
+     "usage_metadata": {
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0,
+       "ephemeral_1h_input_tokens": 0,
+       "ephemeral_5m_input_tokens": 0
+      },
+      "input_tokens": 782,
+      "output_token_details": {
+       "reasoning": 0
+      },
+      "output_tokens": 81,
+      "total_tokens": 863
+     }
+    },
+    "type": "ai"
+   }
+  }
+ ]
+}

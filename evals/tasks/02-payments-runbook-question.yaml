@@ -1,0 +1,11 @@
+id: payments-runbook-question
+description: A pure question routes to the knowledge agent only and never asks for approval.
+request: What should I check first when the payments API returns 500 errors?
+expect:
+  agents: [knowledge_agent]
+  tools: [search_docs]
+  forbidden_tools: [create_ticket]
+  approval: false
+  answer_contains: [connection pool]
+  status: completed
+  ticket_created: false

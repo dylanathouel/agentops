@@ -39,7 +39,10 @@ TEST_DATABASE_URL = os.environ.get(
 
 @pytest.fixture(scope="session")
 def settings() -> Settings:
-    return Settings(database_url=TEST_DATABASE_URL)
+    # Tracing off in tests, even when .env holds Langfuse keys.
+    return Settings(
+        database_url=TEST_DATABASE_URL, langfuse_public_key=None, langfuse_secret_key=None
+    )
 
 
 @pytest.fixture(scope="session")

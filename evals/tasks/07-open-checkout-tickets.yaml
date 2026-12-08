@@ -1,0 +1,9 @@
+id: open-checkout-tickets
+description: Ticket search with filters.
+request: List the open tickets of the checkout service.
+expect:
+  agents: [knowledge_agent]
+  tools: [search_tickets]
+  approval: false
+  answer_contains: [OPS-1003, OPS-1010]
+  status: completed

@@ -15,6 +15,7 @@ from agentops.graph.nodes import Dependencies
 from agentops.llm.models import build_model_pair
 from agentops.mcp_client.client import MCPToolClient
 from agentops.mcp_client.langchain_tools import load_agent_tools
+from agentops.observability.tracing import Tracer
 from agentops.security.policy import get_policy
 
 
@@ -44,4 +45,5 @@ def default_dependencies(
         ops_agent=ClaudeSDKOpsAgent(settings, policy, sessionmaker),
         sessionmaker=sessionmaker,
         mcp_client_factory=mcp_client_factory,
+        tracer=Tracer(settings),
     )

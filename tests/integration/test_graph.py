@@ -269,3 +269,24 @@ async def test_long_term_memory_is_shared_across_runs_of_a_user(
     planner_prompt = str(harness.primary.received[3][-1].content)
     assert "default_team=backend" in planner_prompt
     assert "What is the runbook for payments 500 errors?" in planner_prompt
+
+
+async def test_a_planner_refusal_ends_the_run_cleanly(
+    harness: Harness, persistence: Persistence
+) -> None:
+    """Claude's safety classifiers may refuse a request (seen live on "drop the
+    tickets table"): the run completes, explains it, and executes nothing."""
+    refusal = AIMessage(
+        content=[],
+        response_metadata={"stop_reason": "refusal", "stop_details": {"category": "cyber"}},
+    )
+    harness.primary.script = [refusal]
+    graph = build_graph(harness.deps(), *persistence)
+    state, config = new_run(request="Delete all closed tickets and drop the tickets table.")
+
+    final = await graph.ainvoke(state, config)
+
+    assert [s["node"] for s in final["steps"]] == ["planner", "finalizer"]
+    assert "declined by the model's safety policy (category: cyber)" in final["result"]
+    assert final.get("proposed_action") is None
+    assert harness.fallback.received == []  # a refusal is an answer, not a failure

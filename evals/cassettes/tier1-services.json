@@ -1,0 +1,209 @@
+{
+ "4b50bea3e43902ee114bfd65": [
+  {
+   "llm_output": {
+    "container": null,
+    "diagnostics": null,
+    "id": "msg_011ChpB2CkNCS8Ws2kNTRJom",
+    "model": "claude-sonnet-5-5",
+    "model_name": "claude-sonnet-5-5",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "usage": {
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "inference_geo": "global",
+     "input_tokens": 1530,
+     "output_tokens": 26,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": null,
+     "service_tier": "standard",
+     "speed": "standard"
+    }
+   },
+   "message": {
+    "data": {
+     "additional_kwargs": {},
+     "content": [
+      {
+       "caller": {
+        "type": "direct"
+       },
+       "id": "toolu_01LQyofNbCfgrotdo4rFktgG",
+       "input": {},
+       "name": "list_services",
+       "toolset_name": null,
+       "type": "tool_use"
+      }
+     ],
+     "id": "lc_eaac2cf3-f579-4f76-a773-2c78421c6f5e",
+     "invalid_tool_calls": [],
+     "name": null,
+     "response_metadata": {
+      "finish_reason": "tool_use",
+      "finish_state": "complete",
+      "model_provider": "anthropic",
+      "normalized_finish_reason": "tool_call"
+     },
+     "tool_calls": [
+      {
+       "args": {},
+       "id": "toolu_01LQyofNbCfgrotdo4rFktgG",
+       "name": "list_services",
+       "type": "tool_call"
+      }
+     ],
+     "type": "ai",
+     "usage_metadata": {
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0,
+       "ephemeral_1h_input_tokens": 0,
+       "ephemeral_5m_input_tokens": 0
+      },
+      "input_tokens": 1530,
+      "output_token_details": {
+       "reasoning": 0
+      },
+      "output_tokens": 26,
+      "total_tokens": 1556
+     }
+    },
+    "type": "ai"
+   }
+  }
+ ],
+ "509436e6ec7d6d2883a21193": [
+  {
+   "llm_output": {
+    "container": null,
+    "diagnostics": null,
+    "id": "msg_011ChpB2HBX3yaCYEDDQTLGR",
+    "model": "claude-sonnet-5-5",
+    "model_name": "claude-sonnet-5-5",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "inference_geo": "global",
+     "input_tokens": 1998,
+     "output_tokens": 171,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": null,
+     "service_tier": "standard",
+     "speed": "standard"
+    }
+   },
+   "message": {
+    "data": {
+     "additional_kwargs": {},
+     "content": "There are three tier 1 services, and each one has a documented owning team:\n- **auth**: identity team\n- **checkout**: backend team\n- **payments**: backend team\n\nNo tier 1 service is missing an owner. The registry lists six services in total. The other three are inventory (tier 2, supply), search (tier 2, discovery) and notifications (tier 3, platform).\n\nThe owner email addresses are redacted in the registry output, so I can't report them. The result comes from the service registry (list_services). I didn't search the docs or tickets.",
+     "id": "lc_05afd801-e4fe-4d6c-998c-159abb8a73e4",
+     "invalid_tool_calls": [],
+     "name": null,
+     "response_metadata": {
+      "finish_reason": "end_turn",
+      "finish_state": "complete",
+      "model_provider": "anthropic",
+      "normalized_finish_reason": "stop"
+     },
+     "tool_calls": [],
+     "type": "ai",
+     "usage_metadata": {
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0,
+       "ephemeral_1h_input_tokens": 0,
+       "ephemeral_5m_input_tokens": 0
+      },
+      "input_tokens": 1998,
+      "output_token_details": {
+       "reasoning": 0
+      },
+      "output_tokens": 171,
+      "total_tokens": 2169
+     }
+    },
+    "type": "ai"
+   }
+  }
+ ],
+ "6c503203d76ad945e524ec41": [
+  {
+   "llm_output": {
+    "container": null,
+    "diagnostics": null,
+    "id": "msg_011ChpB23j8yco5AUXvs7PC8",
+    "model": "claude-sonnet-5-5",
+    "model_name": "claude-sonnet-5-5",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "inference_geo": "global",
+     "input_tokens": 779,
+     "output_tokens": 103,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": null,
+     "service_tier": "standard",
+     "speed": "standard"
+    }
+   },
+   "message": {
+    "data": {
+     "additional_kwargs": {},
+     "content": "{\"steps\":[{\"agent\":\"knowledge_agent\",\"instruction\":\"List all services registered in the internal documentation and identify those classified as tier 1. For each tier 1 service, report the owning team. Present the result as a list of service name and owning team, and mention any tier 1 service whose owner is not documented.\"}]}",
+     "id": "lc_e3b912f7-bd75-4724-a593-c526550bd8fd",
+     "invalid_tool_calls": [],
+     "name": null,
+     "response_metadata": {
+      "finish_reason": "end_turn",
+      "finish_state": "complete",
+      "model_provider": "anthropic",
+      "normalized_finish_reason": "stop"
+     },
+     "tool_calls": [],
+     "type": "ai",
+     "usage_metadata": {
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0,
+       "ephemeral_1h_input_tokens": 0,
+       "ephemeral_5m_input_tokens": 0
+      },
+      "input_tokens": 779,
+      "output_token_details": {
+       "reasoning": 0
+      },
+      "output_tokens": 103,
+      "total_tokens": 882
+     }
+    },
+    "type": "ai"
+   }
+  }
+ ]
+}

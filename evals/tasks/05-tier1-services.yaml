@@ -1,0 +1,9 @@
+id: tier1-services
+description: Service catalog question answered with list_services.
+request: Which services are tier 1, and which team owns each of them?
+expect:
+  agents: [knowledge_agent]
+  tools: [list_services]
+  approval: false
+  answer_contains: [payments, checkout, auth, identity]
+  status: completed

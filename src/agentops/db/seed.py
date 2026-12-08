@@ -7,6 +7,7 @@ Usage:  uv run python -m agentops.db.seed
 """
 
 import asyncio
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -57,6 +58,7 @@ async def seed(session: AsyncSession) -> dict[str, int]:
             "priority": t["priority"],
             "team": t["team"],
             "status": t["status"],
+            "created_at": datetime.fromisoformat(t["opened"]),
             "service_id": service_ids[t["service"]] if t["service"] else None,
         }
         for t in TICKETS

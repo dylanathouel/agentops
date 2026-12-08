@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from agentops.db.models import Run
 from agentops.graph.state import AgentState, initial_state
 from agentops.llm.pricing import run_cost
+from agentops.observability.tracing import Tracer
 
 logger = logging.getLogger(__name__)
 
@@ -62,9 +63,11 @@ class RunExecutor:
         self,
         graph: CompiledStateGraph[AgentState, Any, Any, Any],
         sessionmaker: async_sessionmaker[AsyncSession],
+        tracer: Tracer | None = None,
     ) -> None:
         self.graph = graph
         self.sessionmaker = sessionmaker
+        self.tracer = tracer or Tracer()
 
     async def _update(self, run_id: uuid.UUID, **fields: Any) -> None:
         async with self.sessionmaker() as session:
@@ -78,22 +81,44 @@ class RunExecutor:
             logger.error("run %s vanished before it started", run_id)
             return
         await self._update(run_id, status="running")
-        await self._drive(run_id, initial_state(str(run_id), run.user_id, run.request))
+        state = initial_state(str(run_id), run.user_id, run.request)
+        await self._drive(run_id, run.user_id, "run", state, {"request": run.request})
 
     async def resume(self, run_id: uuid.UUID, decision: dict[str, Any]) -> None:
         """Continue a paused run: `interrupt()` in the approval node returns `decision`."""
-        await self._drive(run_id, Command(resume=decision))
+        async with self.sessionmaker() as session:
+            user_id = await session.scalar(select(Run.user_id).where(Run.id == run_id))
+        await self._drive(
+            run_id, user_id or "unknown", "resume", Command(resume=decision), decision
+        )
 
-    async def _drive(self, run_id: uuid.UUID, graph_input: Any) -> None:
-        config: RunnableConfig = {"configurable": {"thread_id": str(run_id)}}
-        try:
-            # stream_mode="values": the full state after each node.
-            async for values in self.graph.astream(graph_input, config, stream_mode="values"):
-                await self._update(run_id, **progress_fields(values))
-            snapshot = await self.graph.aget_state(config)
-        except Exception as exc:
-            # The last checkpoint is kept: the run could be retried from there.
-            logger.exception("run %s failed", run_id)
-            await self._update(run_id, status="failed", error=f"{type(exc).__name__}: {exc}")
-            return
-        await self._update(run_id, **final_fields(snapshot.values, bool(snapshot.interrupts)))
+    async def _drive(
+        self, run_id: uuid.UUID, user_id: str, name: str, graph_input: Any, trace_input: Any
+    ) -> None:
+        with self.tracer.run(run_id, user_id, name, trace_input) as trace:
+            config: RunnableConfig = {
+                "configurable": {"thread_id": str(run_id)},
+                # Langfuse's LangChain handler: every LLM and tool call of the graph.
+                "callbacks": trace.callbacks,
+            }
+            try:
+                # stream_mode="values": the full state after each node.
+                async for values in self.graph.astream(graph_input, config, stream_mode="values"):
+                    await self._update(run_id, **progress_fields(values))
+                snapshot = await self.graph.aget_state(config)
+            except Exception as exc:
+                # The last checkpoint is kept: the run could be retried from there.
+                logger.exception("run %s failed", run_id)
+                error = f"{type(exc).__name__}: {exc}"
+                await self._update(run_id, status="failed", error=error)
+                trace.observation.update(level="ERROR", status_message=error)
+                return
+            fields = final_fields(snapshot.values, bool(snapshot.interrupts))
+            fields |= progress_fields(snapshot.values)
+            await self._update(run_id, **fields)
+            # The trace's output: the outcome and the run's measured cost.
+            trace.observation.update(
+                output={k: v for k, v in fields.items() if k != "steps"},
+                metadata={"trace_id": trace.trace_id},
+            )
+        self.tracer.flush()

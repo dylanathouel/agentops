@@ -31,6 +31,9 @@ class TicketRow(TypedDict):
     team: str
     service: str | None
     status: str
+    # Fixed dates (not now()): tool outputs, hence LLM prompts, must be the same
+    # on every seed, so recorded eval runs can be replayed exactly.
+    opened: str
 
 
 SERVICES: list[ServiceRow] = [
@@ -234,6 +237,7 @@ TICKETS: list[TicketRow] = [
         "team": "backend",
         "service": "payments",
         "status": "closed",
+        "opened": "2026-03-12T09:00:00+00:00",
     },
     {
         "key": "OPS-1002",
@@ -243,6 +247,7 @@ TICKETS: list[TicketRow] = [
         "team": "backend",
         "service": "payments",
         "status": "closed",
+        "opened": "2026-04-02T09:00:00+00:00",
     },
     {
         "key": "OPS-1003",
@@ -252,6 +257,7 @@ TICKETS: list[TicketRow] = [
         "team": "backend",
         "service": "checkout",
         "status": "open",
+        "opened": "2026-11-20T09:00:00+00:00",
     },
     {
         "key": "OPS-1004",
@@ -261,6 +267,7 @@ TICKETS: list[TicketRow] = [
         "team": "identity",
         "service": "auth",
         "status": "closed",
+        "opened": "2026-06-18T09:00:00+00:00",
     },
     {
         "key": "OPS-1005",
@@ -270,6 +277,7 @@ TICKETS: list[TicketRow] = [
         "team": "discovery",
         "service": "search",
         "status": "open",
+        "opened": "2026-11-25T09:00:00+00:00",
     },
     {
         "key": "OPS-1006",
@@ -279,6 +287,7 @@ TICKETS: list[TicketRow] = [
         "team": "platform",
         "service": "notifications",
         "status": "in_progress",
+        "opened": "2026-12-01T09:00:00+00:00",
     },
     {
         "key": "OPS-1007",
@@ -288,6 +297,7 @@ TICKETS: list[TicketRow] = [
         "team": "supply",
         "service": "inventory",
         "status": "open",
+        "opened": "2026-12-03T09:00:00+00:00",
     },
     {
         "key": "OPS-1008",
@@ -297,6 +307,7 @@ TICKETS: list[TicketRow] = [
         "team": "backend",
         "service": "payments",
         "status": "open",
+        "opened": "2026-03-20T09:00:00+00:00",
     },
     {
         "key": "OPS-1009",
@@ -306,6 +317,7 @@ TICKETS: list[TicketRow] = [
         "team": "platform",
         "service": "notifications",
         "status": "open",
+        "opened": "2026-11-28T09:00:00+00:00",
     },
     {
         "key": "OPS-1010",
@@ -315,5 +327,6 @@ TICKETS: list[TicketRow] = [
         "team": "backend",
         "service": "checkout",
         "status": "open",
+        "opened": "2026-11-15T09:00:00+00:00",
     },
 ]

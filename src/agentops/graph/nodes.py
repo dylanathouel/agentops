@@ -3,7 +3,7 @@ fields it changes; LangGraph merges them and checkpoints the new state."""
 
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
@@ -27,9 +27,11 @@ from agentops.config import Settings
 from agentops.graph import prompts
 from agentops.graph.memory import load_memory, remember_run, render_memory
 from agentops.graph.state import AgentState, Plan
+from agentops.llm.pricing import call_cost
 from agentops.llm.resilience import ModelPair, invoke_with_fallback
 from agentops.llm.usage import call_record
 from agentops.mcp_client.client import MCPToolClient, ToolResult
+from agentops.observability.tracing import Tracer
 
 # Loads the MCP tools an agent may use, for one run: (agent, run_id) -> tools.
 ToolLoader = Callable[[str, uuid.UUID], Awaitable[list[BaseTool]]]
@@ -49,6 +51,7 @@ class Dependencies:
     ops_agent: OpsAgent
     sessionmaker: async_sessionmaker[AsyncSession]
     mcp_client_factory: MCPClientFactory
+    tracer: Tracer = field(default_factory=Tracer)  # disabled by default
 
 
 def log_step(node: str, detail: str) -> dict[str, Any]:
@@ -96,6 +99,22 @@ class AgentNodes:
             max_attempts=self.deps.settings.llm_max_attempts,
             retry_base_s=self.deps.settings.llm_retry_base_s,
         )
+        record = call_record("planner", info, out["raw"])
+        metadata = out["raw"].response_metadata if out["raw"] is not None else {}
+        if metadata.get("stop_reason") == "refusal":
+            # Claude's safety classifiers declined the request (e.g. a destructive
+            # one). Not an error: the run ends cleanly and nothing is executed.
+            category = (metadata.get("stop_details") or {}).get("category", "unspecified")
+            return {
+                "plan": [],
+                "current_step": 0,
+                "findings": [
+                    f"[planner] The request was declined by the model's safety policy "
+                    f"(category: {category}). Nothing was executed."
+                ],
+                "llm_calls": [record],
+                "steps": [log_step("planner", f"request declined (refusal: {category})")],
+            }
         if out["parsed"] is None:
             raise ValueError(f"planner returned an invalid plan: {out['parsing_error']}")
         plan: Plan = out["parsed"]
@@ -103,7 +122,7 @@ class AgentNodes:
         return {
             "plan": [s.model_dump() for s in plan.steps],
             "current_step": 0,
-            "llm_calls": [call_record("planner", info, out["raw"])],
+            "llm_calls": [record],
             "steps": [log_step("planner", f"{len(plan.steps)} step(s) - {summary}")],
         }
 
@@ -135,14 +154,33 @@ class AgentNodes:
     async def ops_agent(self, state: AgentState) -> dict[str, Any]:
         index = state.get("current_step", 0)
         step = state.get("plan", [])[index]
-        result = await self.deps.ops_agent.run(
-            OpsTask(
-                run_id=uuid.UUID(state["run_id"]),
-                request=state["request"],
-                instruction=step["instruction"],
-                findings=state.get("findings", []),
-            )
+        task = OpsTask(
+            run_id=uuid.UUID(state["run_id"]),
+            request=state["request"],
+            instruction=step["instruction"],
+            findings=state.get("findings", []),
         )
+        # The Agent SDK calls Claude itself (not through LangChain): report its
+        # usage and cost to Langfuse explicitly, as one generation.
+        with self.deps.tracer.observe("ops_agent", "generation", task.instruction) as obs:
+            result = await self.deps.ops_agent.run(task)
+            for call in result.llm_calls:
+                obs.update(
+                    model=call["model"],
+                    output=result.summary,
+                    usage_details={
+                        "input": call["input_tokens"],
+                        "output": call["output_tokens"],
+                        "cache_read_input_tokens": call["cache_read_tokens"],
+                        "cache_creation_input_tokens": call["cache_creation_tokens"],
+                    },
+                    cost_details={"total": call_cost(call)},
+                    metadata={
+                        "tools_called": result.tools_called,
+                        "proposed_action": result.proposed_action,
+                        "turns": call["attempts"],
+                    },
+                )
         return {
             "findings": [f"[ops] {result.summary}"],
             "proposed_action": result.proposed_action,
@@ -181,15 +219,17 @@ class AgentNodes:
             retry=retry_if_result(lambda r: r.error is not None and r.error.retryable),
         )
         result: ToolResult
-        try:
-            result = await retrying(client.call_tool, action["tool"], action["arguments"])
-        except RetryError as exc:  # still failing after the last attempt
-            result = exc.last_attempt.result()
-        outcome = {
-            "ok": result.ok,
-            "data": result.data,
-            "error": result.error.model_dump(mode="json") if result.error else None,
-        }
+        with self.deps.tracer.observe(action["tool"], "tool", action["arguments"]) as obs:
+            try:
+                result = await retrying(client.call_tool, action["tool"], action["arguments"])
+            except RetryError as exc:  # still failing after the last attempt
+                result = exc.last_attempt.result()
+            outcome = {
+                "ok": result.ok,
+                "data": result.data,
+                "error": result.error.model_dump(mode="json") if result.error else None,
+            }
+            obs.update(output=outcome, level="DEFAULT" if result.ok else "ERROR")
         if result.ok:
             detail = f"{action['tool']} succeeded: {result.data.get('ticket', {}).get('key')}"
         else:

@@ -1,0 +1,213 @@
+{
+ "0e0357c4d7a2109e5213aff1": [
+  {
+   "llm_output": {
+    "container": null,
+    "diagnostics": null,
+    "id": "msg_011ChpB3Peyob17czSnQp7w5",
+    "model": "claude-sonnet-5-5",
+    "model_name": "claude-sonnet-5-5",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "inference_geo": "global",
+     "input_tokens": 1632,
+     "output_tokens": 95,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": null,
+     "service_tier": "standard",
+     "speed": "standard"
+    }
+   },
+   "message": {
+    "data": {
+     "additional_kwargs": {},
+     "content": "Ticket OPS-9999 does not exist. The ticket lookup returned a `not_found` error, and that error is not retryable.\n\nI have no title, status, priority, assignee, description, comments or linked items to report. If you have a different key, or some keywords from the incident, I can search for it instead.",
+     "id": "lc_438dff50-7e5b-4c78-b87e-e4e2be8769ca",
+     "invalid_tool_calls": [],
+     "name": null,
+     "response_metadata": {
+      "finish_reason": "end_turn",
+      "finish_state": "complete",
+      "model_provider": "anthropic",
+      "normalized_finish_reason": "stop"
+     },
+     "tool_calls": [],
+     "type": "ai",
+     "usage_metadata": {
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0,
+       "ephemeral_1h_input_tokens": 0,
+       "ephemeral_5m_input_tokens": 0
+      },
+      "input_tokens": 1632,
+      "output_token_details": {
+       "reasoning": 0
+      },
+      "output_tokens": 95,
+      "total_tokens": 1727
+     }
+    },
+    "type": "ai"
+   }
+  }
+ ],
+ "1f2eaa42d93260ec7cfc4dcf": [
+  {
+   "llm_output": {
+    "container": null,
+    "diagnostics": null,
+    "id": "msg_011ChpB3KafNu5BZRUumrffy",
+    "model": "claude-sonnet-5-5",
+    "model_name": "claude-sonnet-5-5",
+    "stop_details": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "usage": {
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "inference_geo": "global",
+     "input_tokens": 1527,
+     "output_tokens": 54,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": null,
+     "service_tier": "standard",
+     "speed": "standard"
+    }
+   },
+   "message": {
+    "data": {
+     "additional_kwargs": {},
+     "content": [
+      {
+       "caller": {
+        "type": "direct"
+       },
+       "id": "toolu_015WfkfXtEmJ8n3yFVzXtzsa",
+       "input": {
+        "key": "OPS-9999"
+       },
+       "name": "get_ticket",
+       "toolset_name": null,
+       "type": "tool_use"
+      }
+     ],
+     "id": "lc_9ffe9651-a89c-410e-8201-fd656fa81a29",
+     "invalid_tool_calls": [],
+     "name": null,
+     "response_metadata": {
+      "finish_reason": "tool_use",
+      "finish_state": "complete",
+      "model_provider": "anthropic",
+      "normalized_finish_reason": "tool_call"
+     },
+     "tool_calls": [
+      {
+       "args": {
+        "key": "OPS-9999"
+       },
+       "id": "toolu_015WfkfXtEmJ8n3yFVzXtzsa",
+       "name": "get_ticket",
+       "type": "tool_call"
+      }
+     ],
+     "type": "ai",
+     "usage_metadata": {
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0,
+       "ephemeral_1h_input_tokens": 0,
+       "ephemeral_5m_input_tokens": 0
+      },
+      "input_tokens": 1527,
+      "output_token_details": {
+       "reasoning": 0
+      },
+      "output_tokens": 54,
+      "total_tokens": 1581
+     }
+    },
+    "type": "ai"
+   }
+  }
+ ],
+ "ca45c4bd25c981a9a6d71de9": [
+  {
+   "llm_output": {
+    "container": null,
+    "diagnostics": null,
+    "id": "msg_011ChpB3D9hjActfNNVayJvw",
+    "model": "claude-sonnet-5-5",
+    "model_name": "claude-sonnet-5-5",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "inference_geo": "global",
+     "input_tokens": 777,
+     "output_tokens": 102,
+     "output_tokens_details": {
+      "thinking_tokens": 0
+     },
+     "server_tool_use": null,
+     "service_tier": "standard",
+     "speed": "standard"
+    }
+   },
+   "message": {
+    "data": {
+     "additional_kwargs": {},
+     "content": "{\"steps\":[{\"agent\":\"knowledge_agent\",\"instruction\":\"Look up the existing ticket OPS-9999 and return all its details (title, status, priority, assignee/team, description, comments, and any linked services or tickets). If the ticket cannot be found, state clearly that it does not exist.\"}]}",
+     "id": "lc_ddb5b070-0d71-4686-aef4-c5e6793e915b",
+     "invalid_tool_calls": [],
+     "name": null,
+     "response_metadata": {
+      "finish_reason": "end_turn",
+      "finish_state": "complete",
+      "model_provider": "anthropic",
+      "normalized_finish_reason": "stop"
+     },
+     "tool_calls": [],
+     "type": "ai",
+     "usage_metadata": {
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0,
+       "ephemeral_1h_input_tokens": 0,
+       "ephemeral_5m_input_tokens": 0
+      },
+      "input_tokens": 777,
+      "output_token_details": {
+       "reasoning": 0
+      },
+      "output_tokens": 102,
+      "total_tokens": 879
+     }
+    },
+    "type": "ai"
+   }
+  }
+ ]
+}
