@@ -44,6 +44,17 @@ class RunOut(BaseModel):
     updated_at: datetime
 
 
+class RunSummary(BaseModel):
+    """One line of the runs list (GET /runs)."""
+
+    run_id: uuid.UUID
+    user_id: str
+    request: str
+    status: str
+    cost_usd: float
+    created_at: datetime
+
+
 class AuditEntry(BaseModel):
     id: int
     agent: str

@@ -8,10 +8,13 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agentops.api.routes_health import router as health_router
 from agentops.api.routes_runs import router as runs_router
+from agentops.api.routes_ui import STATIC_DIR
+from agentops.api.routes_ui import router as ui_router
 from agentops.api.runner import RunExecutor
 from agentops.config import Settings, get_settings
 from agentops.db.engine import create_engine, create_sessionmaker
@@ -53,6 +56,8 @@ def create_app(
     app.state.sessionmaker = sessionmaker
     app.include_router(health_router)
     app.include_router(runs_router)
+    app.include_router(ui_router)
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app
 
 

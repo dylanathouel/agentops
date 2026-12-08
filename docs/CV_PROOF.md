@@ -66,7 +66,7 @@ Commands to reproduce: `uv run pytest` (tests), `uv run python -m evals.run --mo
 
 | Metric | Value | Source |
 |---|---|---|
-| Tests | 125 (`uv run pytest`) + 15 golden-task tests (`uv run pytest evals`) | pytest output |
+| Tests | 130 (`uv run pytest`) + 15 golden-task tests (`uv run pytest evals`) | pytest output |
 | Coverage | 92% of `src/agentops` | `uv run pytest --cov=agentops` |
 | Golden tasks | 14 | `evals/tasks` |
 | Offline eval pass rate | 14/14 (100%) | `evals/reports/offline.md` |

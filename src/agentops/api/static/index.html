@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentOps</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>AgentOps</h1>
+    <span class="tagline">LangGraph agents · MCP tools · human approval</span>
+    <label class="user">user <input id="user" maxlength="64" autocomplete="off"></label>
+    <a href="/docs" target="_blank" rel="noopener">API docs</a>
+  </header>
+
+  <main>
+    <aside>
+      <h2>Recent runs</h2>
+      <ul id="runs"></ul>
+    </aside>
+
+    <section id="workspace">
+      <form id="new-run">
+        <textarea id="request" rows="3" maxlength="2000" required
+                  placeholder="Describe the problem, e.g. The payments service returns 500 errors, find the runbook and open a P1 ticket for the backend team"></textarea>
+        <div class="row">
+          <div id="examples" class="examples"></div>
+          <button type="submit" id="start">Start run</button>
+        </div>
+        <p id="form-error" class="error" hidden></p>
+      </form>
+
+      <div id="empty" class="empty">Start a run or pick one on the left.</div>
+
+      <article id="run" hidden>
+        <div class="run-head">
+          <span id="status" class="badge"></span>
+          <span id="meta" class="meta"></span>
+        </div>
+        <p id="run-request" class="run-request"></p>
+
+        <h3>Steps</h3>
+        <ol id="steps" class="steps"></ol>
+        <p id="working" class="working" hidden>Agents are working…</p>
+
+        <div id="approval" class="approval" hidden>
+          <h3>Waiting for your approval</h3>
+          <p class="hint">The agent proposed this action. Nothing has been executed yet.</p>
+          <dl id="action" class="action"></dl>
+          <div class="row">
+            <input id="comment" maxlength="500" placeholder="Comment (optional)">
+            <button id="approve" class="approve">Approve</button>
+            <button id="reject" class="reject">Reject</button>
+          </div>
+          <p id="decision-error" class="error" hidden></p>
+        </div>
+
+        <div id="result-box" hidden>
+          <h3>Result</h3>
+          <pre id="result" class="result"></pre>
+        </div>
+        <p id="run-error" class="error" hidden></p>
+
+        <h3>Audit log <span class="hint">every MCP tool call of this run</span></h3>
+        <table class="audit">
+          <thead><tr><th>agent</th><th>tool</th><th>status</th><th>side</th><th>ms</th><th>details</th></tr></thead>
+          <tbody id="audit"></tbody>
+        </table>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

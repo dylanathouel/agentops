@@ -6,6 +6,8 @@ An agent platform for engineering teams: you ask in plain English ("payments ret
 A LangGraph planner routes the work to specialist agents (one built on the Claude Agent SDK), which use internal tools through an MCP server with per-agent permissions, guardrails and an audit log.
 Sensitive actions wait for a human approval; every run is traced (Langfuse) and the agents are evaluated on golden tasks in CI.
 
+![AgentOps web UI: a run paused on its proposed ticket, waiting for approval](docs/img/ui-approval.png)
+
 ## Architecture
 
 ```mermaid
@@ -39,7 +41,8 @@ flowchart LR
 
 | Component | What it does | Code |
 |---|---|---|
-| API | `POST /runs` (202), `GET /runs/{id}`, approve/reject, `GET /runs/{id}/audit` | [`api/`](src/agentops/api) |
+| API | `POST /runs` (202), `GET /runs`, `GET /runs/{id}`, approve/reject, `GET /runs/{id}/audit` | [`api/`](src/agentops/api) |
+| Web UI | one static page on the same API: start a run, watch the steps, approve or reject, read the audit log | [`api/static/`](src/agentops/api/static) |
 | Graph | planner, router, agents, `interrupt` for approval, Postgres checkpointer + long-term memory | [`graph/`](src/agentops/graph) |
 | Knowledge agent | ReAct loop over the MCP tools (docs search, tickets, services) | [`agents/knowledge_agent.py`](src/agentops/agents/knowledge_agent.py) |
 | Ops agent | Claude Agent SDK agent that prepares tickets; its `can_use_tool` gate holds `create_ticket` for approval | [`agents/ops_agent_sdk.py`](src/agentops/agents/ops_agent_sdk.py) |
@@ -87,7 +90,22 @@ uv run uvicorn agentops.api.main:app --port 8080   # terminal 2: API
 curl localhost:8080/readyz                  # {"status":"ok","database":"up"}
 ```
 
-## Example: a run with human approval
+Then open **http://localhost:8080** (web UI) or http://localhost:8080/docs (Swagger UI).
+
+## Web UI
+
+One HTML page with plain JavaScript (no framework, no build step), served by the API at `/`. It only calls the public endpoints above, so it adds no logic of its own:
+
+- start a run (or pick one of the example requests: incident, question, prompt injection, destructive request);
+- watch the steps arrive (it polls `GET /runs/{id}` every second);
+- when the run pauses, read the proposed action and **approve or reject** it;
+- read the result, the cost, the tokens, and the audit log of every MCP tool call (arguments and results included).
+
+Text written by the models is inserted with `textContent`, never as HTML, and the page is served with a strict Content-Security-Policy (only its own script and styles). The screenshots in [`docs/img`](docs/img) come from a real run, driven in headless Chrome.
+
+![The same run after approval: OPS-2002 created by the executor, audit log complete](docs/img/ui-completed.png)
+
+## Example: the same flow with curl
 
 ```bash
 curl -s -X POST localhost:8080/runs -H 'content-type: application/json' -d '{
@@ -166,13 +184,13 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 uv run pytest -m live            # real Claude API (costs a few cents), excluded by default
 ```
 
-125 tests (unit + integration on a real PostgreSQL and an in-process MCP server; the LLM is scripted), 92% coverage. GitHub Actions runs lint and types, tests with a Postgres service, the offline evals with a 90% gate, and builds the image.
+130 tests (unit + integration on a real PostgreSQL and an in-process MCP server; the LLM is scripted), 92% coverage. GitHub Actions runs lint and types, tests with a Postgres service, the offline evals with a 90% gate, and builds the image.
 
 ## Project layout
 
 ```
 src/agentops/
-  api/            FastAPI app, runs routes, background run executor
+  api/            FastAPI app, runs routes, background run executor, web UI (static/)
   graph/          LangGraph state, nodes, builder, prompts, memory, Postgres persistence
   agents/         knowledge agent (ReAct loop), ops agent (Claude Agent SDK) and its fake
   mcp_server/     MCP server: tools, typed schemas, structured errors, the per-call pipeline

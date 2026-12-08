@@ -141,6 +141,7 @@ Pour chaque élément : **son rôle**, **pourquoi il existe**, et **ce qui casse
 | `runner.py` | `RunExecutor` : fait tourner le graphe en tâche de fond, recopie l'état dans `runs` et gère la trace Langfuse. | `GET /runs/{id}` ne verrait ni la progression, ni le coût, ni les statuts. |
 | `schemas.py` | Les corps des requêtes et des réponses, validés (tailles, motifs). | Des entrées non validées arriveraient jusqu'aux prompts et à la base. |
 | `routes_health.py` | `/healthz` (vivant) et `/readyz` (base joignable, sinon 503). | Kubernetes ne saurait ni quand redémarrer, ni quand envoyer du trafic. |
+| `routes_ui.py` et `static/` | L'interface web : `GET /` sert `index.html` (avec une Content-Security-Policy stricte), `/static/` sert `app.js` et `style.css`. La page n'appelle que les endpoints publics : lancer un run, suivre les étapes (polling chaque seconde), approuver ou rejeter, lire l'audit. `GET /runs` (la liste des derniers runs) a été ajouté pour elle. | Il faudrait tout faire en curl ou dans Swagger : moins parlant pour une démo. |
 
 ### `src/agentops/graph/`
 
@@ -215,7 +216,7 @@ Pour chaque élément : **son rôle**, **pourquoi il existe**, et **ce qui casse
 | `evals/run.py` | Le runner : base neuve, serveur MCP HTTP, API réelle, une tâche après l'autre, puis un rapport Markdown et JSON, avec un seuil de sortie. | Pas de quality gate en CI. |
 | `evals/test_golden.py` | La même suite vue par pytest, un test par tâche. | Ce n'est qu'un confort : la CI utilise le CLI. |
 | `evals/cassettes/` | Les réponses de Claude enregistrées pendant le dernier run live. | Le mode offline serait impossible. |
-| `tests/` | 125 tests : unitaires, et d'intégration sur un vrai PostgreSQL avec un vrai serveur MCP in-process (seul le LLM est scripté). `tests/live/` contient un test avec la vraie API, exclu par défaut. | Aucune preuve que le code marche. |
+| `tests/` | 130 tests : unitaires, et d'intégration sur un vrai PostgreSQL avec un vrai serveur MCP in-process (seul le LLM est scripté). `tests/live/` contient un test avec la vraie API, exclu par défaut. | Aucune preuve que le code marche. |
 | `tests/harness.py` | Les fausses dépendances du graphe, partagées par les tests du graphe et de l'API. | Une duplication entre les fichiers de tests. |
 | `deploy/helm/agentops/` | Le chart Helm. | Pas de déploiement Kubernetes. |
 | `scripts/kind-deploy.sh` | De bout en bout : cluster kind, image, secret, `helm upgrade --install`, test de fumée. | Le déploiement se ferait à la main, sans être reproductible. |
@@ -378,6 +379,8 @@ Les clés API ne passent jamais par Helm : le script les met dans un Secret cré
 | Evals offline par **cassettes** | Un LLM factice scripté, ou des evals live seulement | Les cassettes rejouent de **vraies** réponses, donc on teste le vrai chemin du code. C'est déterministe et gratuit en CI, et un prompt modifié est détecté (cassette périmée) au lieu de donner un faux vert. |
 | Notation par critères simples (chaînes, outils, statuts) | LLM-as-judge | Déterministe, gratuit, explicable. Un juge LLM serait utile pour noter la qualité des réponses en langage libre. |
 | `BackgroundTasks` FastAPI | Une file de tâches (Celery, Arq, RQ) | Zéro infrastructure en plus. La limite (un crash) est documentée. |
+| UI en **une page HTML + JS simple**, servie par l'API | React/Vue avec une étape de build, Streamlit, ou pas d'UI | Aucune dépendance ni build, même image Docker. Elle n'utilise que l'API publique, donc aucune logique dupliquée. Le texte des modèles est inséré avec `textContent` (jamais en HTML) et une CSP stricte bloque tout script injecté : un agent ou une donnée empoisonnée ne peut pas exécuter de JavaScript dans le navigateur du reviewer. |
+| **Polling** chaque seconde | WebSocket ou Server-Sent Events | Assez réactif pour des runs de 10 à 30 s, et aucune modification de l'API. En prod, du SSE éviterait les requêtes inutiles. |
 | Finalizer **déterministe** | Un dernier appel LLM pour rédiger la réponse | Pas de coût ni de latence, et pas de risque que la réponse finale contredise ce que les agents ont fait. |
 | Helm + Postgres StatefulSet dans le chart | Le chart Bitnami PostgreSQL, ou une base managée | Simple et lisible pour le dev sur kind. En prod : une base managée (RDS, Cloud SQL). |
 

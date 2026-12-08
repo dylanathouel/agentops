@@ -7,7 +7,7 @@ once with the run id, and the client polls GET /runs/{id}.
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Path, Request, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Path, Query, Request, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -20,6 +20,7 @@ from agentops.api.schemas import (
     RunCreate,
     RunCreated,
     RunOut,
+    RunSummary,
 )
 from agentops.db.models import Run, ToolCall
 from agentops.graph.memory import set_preferences
@@ -66,6 +67,28 @@ async def create_run(body: RunCreate, request: Request, background: BackgroundTa
         await session.commit()
     background.add_task(_executor(request).start, run.id)
     return RunCreated(run_id=run.id, status="pending")
+
+
+@router.get("/runs")
+async def list_runs(
+    request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 20
+) -> list[RunSummary]:
+    """The most recent runs first (used by the web UI's history)."""
+    async with _sessionmaker(request)() as session:
+        runs = (
+            await session.scalars(select(Run).order_by(Run.created_at.desc(), Run.id).limit(limit))
+        ).all()
+    return [
+        RunSummary(
+            run_id=r.id,
+            user_id=r.user_id,
+            request=r.request,
+            status=r.status,
+            cost_usd=r.cost_usd,
+            created_at=r.created_at,
+        )
+        for r in runs
+    ]
 
 
 @router.get("/runs/{run_id}")
